@@ -1,0 +1,382 @@
+The HTTP API served by the cwm agent on localhost. The dashboard uses it, and scripts can too. Everything here is taken from [`internal/gui/server.go`](https://github.com/Mr-JoE1/cwm/blob/main/internal/gui/server.go), [`actions.go`](https://github.com/Mr-JoE1/cwm/blob/main/internal/gui/actions.go) and [`events.go`](https://github.com/Mr-JoE1/cwm/blob/main/internal/gui/events.go). Response bodies are the [`internal/status`](https://github.com/Mr-JoE1/cwm/tree/main/internal/status) structs, the same ones `cwm … --json` prints (D26), so a shape change here is a public-contract change.
+
+> [!NOTE]
+> The API is local and unversioned while cwm is pre-1.0. Additive changes (new fields, new endpoints) can land in any release. Removals or renames get a decision entry in the [Decision-Log](Decision-Log).
+
+**On this page:** [Base URL](#base-url) · [Authentication](#authentication) · [Request pipeline](#request-pipeline) · [Errors](#errors) · [Unauthenticated routes](#unauthenticated-routes) · [Read endpoints](#read-endpoints) · [Action endpoints](#action-endpoints) · [Live events (SSE)](#live-events-sse) · [curl examples](#curl-examples)
+
+## Base URL
+
+```
+http://127.0.0.1:<port>      (or http://localhost:<port>)
+```
+
+- **Port.** `--port N` if given. Otherwise the agent tries the port it bound last time (saved in `~/.cwm/server.toml`), then the first free port in **47800–47809**.
+- **Bind.** `127.0.0.1` only, unless the agent was started with an explicit `cwm agent --bind ADDR` (D32). `cwm gui` never accepts `--bind`.
+- `cwm service status` prints the running agent's URL, PID and version.
+
+## Authentication
+
+Every `/api/*` request needs the dashboard **token**, a 64-character hex string (32 random bytes):
+
+| How | Used by |
+|---|---|
+| Cookie `cwm_gui_<port>` | the browser. Set by the token exchange below. HttpOnly, SameSite=Strict, Path `/`. Max-Age 30 days when served by the agent, so bookmarks keep working. |
+| `Authorization: Bearer <token>` | scripts |
+
+The token is stored as `token = "…"` in `~/.cwm/server.toml` (mode 0600). It survives restarts and is replaced by `cwm service rotate-token`. The running agent re-reads the file every 2 seconds, after which old cookies, Bearer tokens and open event streams stop working.
+
+**State-changing requests** (every POST) also need the header **`X-CWM-CSRF`**, carrying either:
+
+- the token itself (scripts), or
+- the derived CSRF value from [`GET /api/csrf`](#get-apicsrf): `hex(HMAC-SHA256(key = token, msg = "cwm-gui-csrf-v1"))`. The page uses this, so the HttpOnly token never appears in a response body.
+
+### Token exchange: `GET /?t=<token>`
+
+The URL printed by `cwm gui` / `cwm dashboard --no-open` carries the token once.
+
+| Result | Status |
+|---|---|
+| valid token: sets the cookie, `Cache-Control: no-store`, redirects to `/` (token leaves the address bar and history) | **303** |
+| invalid token | **401** (plain text, points to `cwm dashboard` and `/login`) |
+
+## Request pipeline
+
+Checks run in this order. The first failing check answers.
+
+| # | Check | Failure |
+|---|---|---|
+| 1 | `Host` header is `127.0.0.1:<port>` or `localhost:<port>` (case-insensitive), the concrete non-wildcard `--bind` IP with the port, or an `--allow-host` entry (`H` matches `H:<port>`, `H:P` matches exactly). DNS-rebinding guard. | **403** (plain text) |
+| 2 | Non-`/api` paths: only `GET`/`HEAD` (static files, `/healthz`, `/login`, `/?t=`) | **405**, `Allow: GET, HEAD` |
+| 3 | `/api/*`: cookie or Bearer token | **401** |
+| 4 | Method is `GET`, `HEAD` (read-only) or `POST` | **405**, `Allow: GET, HEAD, POST` |
+| 5 | POST: `X-CWM-CSRF` matches the token or the derived value | **403** |
+| 6 | Path is a known endpoint | **404** `no such endpoint …` |
+| 7 | Endpoint supports the method: GET on a POST-only endpoint, or POST on a read-only one | **405**, `Allow: POST` or `Allow: GET, HEAD` |
+| 8 | POST: `Content-Type: application/json` | **415** |
+| 9 | POST: body ≤ 16 KiB | **413** |
+| 10 | POST: exactly one JSON object, no unknown fields, no trailing data | **400** |
+
+`HEAD` is treated as read-only everywhere. POST handlers are serialized server-wide, so two tabs cannot race on config files.
+
+**Headers on every response:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and
+
+```
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self';
+                         img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+```
+
+All `/api/*` responses carry `Cache-Control: no-store` and `Content-Type: application/json; charset=utf-8`.
+
+## Errors
+
+Every non-2xx `/api/*` response has this body:
+
+```json
+{ "error": "human-readable message", "command": "cwm account add work" }
+```
+
+`command` is present only when a terminal launch did not happen (501 or 500 on launch endpoints). It is the exact command to copy into a terminal.
+
+## Unauthenticated routes
+
+### `GET /healthz`
+
+Liveness probe, no token needed.
+
+```json
+{ "app": "cwm", "ok": true }
+```
+
+`200` · `Cache-Control: no-store`.
+
+### `GET /login`
+
+Server-rendered HTML page without JavaScript. A form asks for the token and submits it to `/?t=`. It is the way back in when the cookie is gone. It has its own stricter CSP (a style hash, `form-action 'self'`). `200`.
+
+### Static files
+
+`GET /` and the embedded assets (`/app.js`, `/app.css`, `/theme.js`, `/bg.js`, `/favicon.svg`, …). The page loads without a token and then calls the API, which answers 401 until the cookie exists.
+
+## Read endpoints
+
+All read endpoints are `GET` (or `HEAD`), need auth, and do **not** need CSRF.
+
+| Endpoint | Returns | Status codes |
+|---|---|---|
+| [`/api/version`](#get-apiversion) | build identity | 200 |
+| [`/api/agent`](#get-apiagent) | who is serving | 200 |
+| [`/api/state`](#get-apistate) | setup-wizard state | 200, 500 |
+| [`/api/projects`](#get-apiprojects) | workspace projects | 200, 409, 500 |
+| [`/api/sessions`](#get-apisessions) | sessions, newest first | 200, 400 |
+| [`/api/accounts`](#get-apiaccounts) | accounts (identity only) | 200, 500 |
+| [`/api/devices`](#get-apidevices) | paired Syncthing devices | 200, 502, 503 |
+| [`/api/wip`](#get-apiwip) | repos with uncommitted work | 200, 500 |
+| [`/api/doctor`](#get-apidoctor) | health checks | 200 |
+| [`/api/csrf`](#get-apicsrf) | derived CSRF value | 200 |
+| [`/api/events`](#live-events-sse) | SSE stream | 200 |
+
+### `GET /api/version`
+
+```json
+{ "version": "0.6.0", "commit": "abc1234", "os": "linux", "arch": "amd64" }
+```
+
+### `GET /api/agent`
+
+The probe that `cwm dashboard`, a second `cwm agent` launch and `cwm service status|stop` use.
+
+```json
+{ "agent": true, "pid": 4242, "port": 47800, "bind": "127.0.0.1",
+  "started": "2026-11-18T09:00:00Z", "version": "0.6.0" }
+```
+
+`started` is an RFC 3339 timestamp (UTC).
+
+### `GET /api/state`
+
+What the setup wizard needs. An unreachable Syncthing is normal before pairing, not an error.
+
+```json
+{
+  "initialized": true,
+  "accounts": [ { "name": "main", "email": "<email>", "plan": "…", "default": true, "last_login": "2026-11-18T08:00:00Z" } ],
+  "deviceID": "ABCDEFG…",
+  "paired": 1,
+  "syncthing": true
+}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `initialized` | bool | `workspace/` and `config.toml` exist |
+| `accounts` | array of [Account](#get-apiaccounts) | configured accounts |
+| `deviceID` | string, omitted when Syncthing is unreachable | this device's Syncthing ID |
+| `paired` | int | configured peers other than this device |
+| `syncthing` | bool | the local Syncthing API answered |
+
+`500` when the config cannot be read.
+
+### `GET /api/projects`
+
+Same data as `cwm list --json`, sorted by name.
+
+```json
+[ { "name": "alpha", "sessions": 12, "modified": "2026-11-18T08:59:12.345Z" },
+  { "name": "beta",  "sessions": 0 } ]
+```
+
+`modified` (newest session file mtime) is omitted when a project has no sessions. `409` when the workspace does not exist yet (run `cwm init`), `500` on other errors. An empty workspace returns `[]`.
+
+### `GET /api/sessions`
+
+Same data as `cwm sessions --json`, newest first.
+
+| Query | Default | Meaning |
+|---|---|---|
+| `project` | all | only this project |
+| `limit` | `50` | maximum rows. `0` = no cap. Must be a non-negative integer, else `400`. |
+
+```json
+[ { "project": "alpha", "id": "3f2c81a4-…", "firstPrompt": "fix the flaky e2e test",
+    "summary": "…", "messages": 42, "branch": "feat/resume", "modified": "2026-11-18T08:59:12Z" } ]
+```
+
+`modified` is RFC 3339 with second precision. A workspace without sessions returns `[]`.
+
+### `GET /api/accounts`
+
+Same data as `cwm account list --json`. **Identity fields only, never credentials.**
+
+```json
+[ { "name": "main", "email": "<email>", "plan": "…", "default": true, "last_login": "2026-11-18T08:00:00Z" } ]
+```
+
+`last_login` (RFC 3339, the credentials file's mtime) is omitted when the account has no login yet.
+
+### `GET /api/devices`
+
+Same data as `cwm devices --json`.
+
+```json
+[ { "id": "7A2FQK…", "name": "tower", "connected": true, "address": "192.168.1.20:22000",
+    "inBytes": 432013312, "outBytes": 39845888, "completion": 100 } ]
+```
+
+`503` when Syncthing is not configured or not reachable, `502` when Syncthing answered with an error.
+
+### `GET /api/wip`
+
+Same data as `cwm wip dirty --json`: local clones under the repos root with uncommitted changes (D21).
+
+```json
+[ { "name": "gamma", "changed": 1, "lastCommit": "fix: guard nil account in launch" } ]
+```
+
+A missing repos root returns `[]`.
+
+### `GET /api/doctor`
+
+Same data as `cwm doctor --json`. **Never runs the SSH probe** (`--net`): the dashboard stays local-only (D9).
+
+```json
+[ { "name": "workspace", "status": "ok", "detail": "workspace dir exists (/home/<you>/.cwm/workspace)" },
+  { "name": "wip-log", "status": "ok", "detail": "WIP log tail (last 3 lines of logs/wip.log):", "lines": ["…"] } ]
+```
+
+`status` is `ok`, `warn` or `fail`. `lines` is optional. The check names are listed on [Troubleshooting](Troubleshooting).
+
+### `GET /api/csrf`
+
+```json
+{ "csrf": "<64 hex chars>" }
+```
+
+The derived value for `X-CWM-CSRF`, never the token itself.
+
+## Action endpoints
+
+All action endpoints are `POST` with `Content-Type: application/json`, need auth **and** `X-CWM-CSRF`, and accept a single JSON object (≤ 16 KiB, unknown fields rejected). Launch actions open a real terminal window on the machine running the agent (D27).
+
+**Launch result** (account add, resume):
+
+```json
+{ "launched": true, "command": "cwm open alpha new --resume 3f2c81a4-…" }
+```
+
+When no terminal can be opened (a headless machine with no `DISPLAY`/`WAYLAND_DISPLAY`, or no terminal found), the response is **501** `{"error":"no terminal found","command":"…"}`. Another launch failure is **500** with the same `command` field.
+
+### `POST /api/init`
+
+Runs the same code as `cwm init` in-process: plain, non-interactive, no migration, no account login. Safe to repeat.
+
+Request: `{}`
+
+```json
+{ "initialized": true, "checks": [ { "name": "workspace", "status": "ok", "detail": "…" } ] }
+```
+
+`checks` are the doctor checks run right afterwards. `200`, `400` (body), `500`.
+
+### `POST /api/accounts`
+
+Opens a terminal running `cwm account add <name>`. The Claude login happens there, and the page polls `/api/state` to see the result.
+
+Request: `{ "name": "work" }`
+
+| Rule | Failure |
+|---|---|
+| `name` matches `^[a-z0-9][a-z0-9-]{0,31}$` and is not all digits | `400` |
+| account does not exist yet | `409` |
+
+Responses: `200` launch result, `400`, `409`, `500` (config error or launch failure + `command`), `501` (+ `command`).
+
+### `POST /api/sessions/resume`
+
+Opens a terminal running the D20 passthrough `cwm open <project> new --resume <id>`, the same as `cwm sessions --pick N`, so clone-on-demand and name pinning apply. The session is looked up, never trusted from input.
+
+Request: `{ "project": "alpha", "id": "3f2c81a4-…" }`
+
+| Rule | Failure |
+|---|---|
+| `project` matches `^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$` and is not a reserved cwm command name | `400` |
+| `id` matches `^[A-Za-z0-9][A-Za-z0-9-]{0,127}$` | `400` |
+| workspace exists | `409` |
+| project is in `repos.tsv` | `404` (open it once with `cwm open <project>`) |
+| session is a discovered session of that project | `404` |
+
+Responses: `200` launch result, `400`, `404`, `409`, `500`, `501` (+ `command`).
+
+### `POST /api/pair`
+
+Runs the same pairing code as `cwm pair <id> [name]` in-process (no terminal).
+
+Request: `{ "deviceID": "ABCDEFG…", "name": "laptop" }`. `name` is optional.
+
+| Rule | Failure |
+|---|---|
+| `deviceID` is 52–60 base32 characters (`A–Z`, `2–7`), **no dashes** (the dashboard strips dashes and spaces before sending) | `400` |
+| `name`, if given, matches `^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$` | `400` |
+| workspace exists | `409` |
+| Syncthing configured and reachable | `503` |
+| `deviceID` is not this device's own ID | `400` |
+| Syncthing accepted the changes | `502` |
+
+```json
+{ "deviceID": "<this device>", "peerID": "ABCDEFG…", "peerName": "laptop",
+  "changed": true, "addedDevice": true, "sharedFolder": true }
+```
+
+`changed` is `false` when everything was already in place. Pairing is idempotent. Data flows once both devices have paired with each other.
+
+## Live events (SSE)
+
+### `GET /api/events`
+
+Server-Sent Events (`Content-Type: text/event-stream`, `X-Accel-Buffering: no`). Auth required, no CSRF. `HEAD` returns the headers only (the dashboard uses this to detect SSE support, D45).
+
+```
+retry: 3000
+
+event: hello
+data: {"snapshot":{…},"agent":{…}}
+
+event: heartbeat
+data: {"time":"2026-11-18T09:00:00Z"}
+
+event: state
+data: {"changed":["sessions"],"snapshot":{…}}
+```
+
+| Event | When | Data |
+|---|---|---|
+| `hello` | on connect | `{ "snapshot": Snapshot, "agent": Agent info }` |
+| `heartbeat` | immediately, then every 15 s | `{ "time": RFC 3339 }` |
+| `state` | a 5-second poll sees a different snapshot | `{ "changed": [...], "snapshot": Snapshot }` |
+| `unauthorized` | the token was rotated; the stream then ends | `{ "error": "token rotated — sign in again" }` |
+
+**Snapshot** is cheap by design: one config read and one projects-directory scan, with no network or git. It is cached server-wide.
+
+```json
+{ "initialized": true, "accounts": ["main", "work"], "projects": 3, "sessions": 57,
+  "newestSession": "2026-11-18T08:59:12Z" }
+```
+
+`changed` lists the sections that differ, in this order: `initialized`, `accounts`, `projects`, `sessions`. `newestSession` is omitted when there are none. Streams end when the client disconnects, the agent shuts down, or the token is rotated.
+
+## curl examples
+
+Read the token and port from `server.toml` without echoing them:
+
+```sh
+CWM=${CWM_HOME:-$HOME/.cwm}
+TOKEN=$(sed -n 's/^token *= *"\([0-9a-f]*\)".*/\1/p' "$CWM/server.toml")
+PORT=$(sed -n 's/^port *= *\([0-9]*\).*/\1/p' "$CWM/server.toml")
+BASE="http://127.0.0.1:${PORT:-47800}"
+```
+
+```sh
+# liveness (no token)
+curl -s "$BASE/healthz"
+
+# read endpoints
+curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/agent"
+curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/sessions?project=alpha&limit=10"
+curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/doctor"
+
+# an action: Bearer + CSRF header + JSON content type
+curl -s -X POST "$BASE/api/pair" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "X-CWM-CSRF: $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"deviceID":"ABCDEFG...","name":"laptop"}'
+
+# follow the live feed
+curl -sN -H "Authorization: Bearer $TOKEN" "$BASE/api/events"
+```
+
+Keep the token out of shell history, logs and screenshots. Anyone who has it can drive your dashboard. If it leaks, run `cwm service rotate-token`.
+
+---
+
+**See also:** [Security-Model](Security-Model) · [Architecture](Architecture) · [Dashboard-Tour](Dashboard-Tour)

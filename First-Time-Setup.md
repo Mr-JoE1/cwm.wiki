@@ -1,0 +1,109 @@
+The first time you open the dashboard on a device that isn't set up yet, cwm
+shows a four-step **setup wizard** instead of the tabs. This page walks through
+it, and shows the same steps in a terminal.
+
+<p align="center">
+  <img alt="Setup wizard, step 1: initialize the workspace (dark theme)" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-wizard-dark.png" width="100%">
+</p>
+
+## When the wizard appears
+
+The dashboard checks `GET /api/state` on load. If the workspace isn't
+initialized **or** no account exists yet, the wizard opens at the first step
+that's missing. The one-line installer has already run `cwm init`, so after a
+normal install the wizard starts at **Add account**.
+
+**Skip setup and open the dashboard** (at the bottom) hides the wizard for the
+current browser session. It comes back in a new session for as long as setup
+is incomplete.
+
+Opening the dashboard:
+
+```sh
+cwm dashboard            # opens it, starting the background agent if needed
+```
+
+The installer opens it for you, and with autostart it opens at every login
+([Auto-Start & Service](Auto-Start-and-Service)).
+
+## Step 1 · Initialize
+
+**Initialize workspace** runs the same code as `cwm init` (the plain,
+non-interactive path: no account login, no migration). It creates:
+
+```text
+~/.cwm/
+├── config.toml        accounts, default account, link mode
+├── workspace/         your synced content (projects/, skills/, … , .stignore)
+├── accounts/          logins (mode 0700)
+├── launch/            per-account launch folders (mode 0700)
+├── backups/  state/  logs/
+```
+
+It's safe to run again: existing data is kept. Afterwards the wizard shows the
+health checks (the same ones as `cwm doctor`, see [Troubleshooting](Troubleshooting)).
+
+## Step 2 · Add account
+
+Type a short name for the login, for example `work` or `main`: lowercase
+letters, digits and dashes, 1–32 characters, starting with a letter or digit,
+and not all digits.
+
+**Add account** opens a **terminal window** running `cwm account add <name>`.
+That runs `claude auth login` with the new account's folder as its config
+folder. Finish the Claude login there. The page checks every two seconds and
+moves on by itself when the account appears.
+
+| OS | Terminal that opens |
+|---|---|
+| Linux | `$TERMINAL`, else the first one found of `x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal`, `alacritty`, `kitty`, `xterm` |
+| Windows | Windows Terminal (`wt.exe`) if installed, else a new console window |
+| macOS | Terminal.app (driven through `osascript`) |
+
+**No terminal available?** On a headless machine (no `DISPLAY` /
+`WAYLAND_DISPLAY`, for example over SSH) the dashboard can't open a window.
+It shows the exact command with a **Copy** button instead. Run it in any
+terminal, and the wizard still picks up the new account.
+
+> [!NOTE]
+> Opening a real terminal window from the dashboard is covered by unit tests
+> with a fake launcher, but hasn't yet been confirmed on every desktop
+> environment, on Windows or on macOS. If it doesn't work for you, use the
+> copied command, and please [report it](Reporting-Issues). In v0.8, logins
+> and sessions move into a terminal inside the dashboard.
+
+## Step 3 · Pair (optional)
+
+Pairing syncs your workspace with another device ([Device Sync](Device-Sync)).
+The step shows **this device's Syncthing ID** with a **Copy** button, and takes
+the **other device's ID** (with or without dashes) plus an optional name.
+
+- It needs Syncthing running on this device. Without it the step reports that
+  Syncthing isn't reachable. Skip it and pair later from the Devices tab or
+  with `cwm pair`.
+- Run the same pairing on the other device, with this device's ID. Data flows
+  once both sides have paired.
+
+**Skip** goes straight to the last step.
+
+## Step 4 · Done
+
+**Open dashboard** takes you to the tabs. Next, open a repo with
+`cwm open <name>` or resume a session from the Sessions tab
+([Sessions & Resume](Sessions-and-Resume)).
+
+## The same setup in a terminal
+
+```sh
+cwm init                    # step 1 (the installer already did this)
+cwm account add main        # step 2: runs `claude auth login` for the new account
+cwm pair                    # step 3: prints this device's ID and what to run on the other one
+cwm doctor                  # check everything
+```
+
+Coming from an existing Claude Code setup or the v0.1 bash kit? Import it
+instead of starting empty: [Accounts → Import an existing setup](Accounts#import-an-existing-setup).
+
+---
+
+**See also:** [Dashboard Tour](Dashboard-Tour) · [Accounts](Accounts) · [Device Sync](Device-Sync) · [Troubleshooting](Troubleshooting)

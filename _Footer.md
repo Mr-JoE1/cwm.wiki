@@ -1,0 +1,3 @@
+**cwm**, Claude Workspace Manager · [Repository](https://github.com/Mr-JoE1/cwm) · [Releases](https://github.com/Mr-JoE1/cwm/releases) · [Report a bug](https://github.com/Mr-JoE1/cwm/issues/new?template=bug_report.yml) · [Security policy](https://github.com/Mr-JoE1/cwm/blob/main/SECURITY.md) · [MIT License](https://github.com/Mr-JoE1/cwm/blob/main/LICENSE)
+
+Designed & developed by **Maher**: [GitHub](https://github.com/Mr-JoE1) · [X](https://x.com/MrJ0_3) · [LinkedIn](https://www.linkedin.com/in/mr-joe1). An unofficial community tool, not affiliated with or endorsed by Anthropic. If cwm helps you, [⭐ star the repo](https://github.com/Mr-JoE1/cwm).

@@ -1,0 +1,124 @@
+Short answers to common questions. For problems, see
+[Troubleshooting](Troubleshooting).
+
+## General
+
+**What is cwm, in one sentence?**
+A local tool that gives Claude Code one private workspace (sessions, memory,
+skills, MCP servers) that all your Claude accounts share and that syncs between
+your own devices.
+
+**Is cwm an official Anthropic product?**
+No. It's an independent, MIT-licensed community tool, not affiliated with or
+endorsed by Anthropic.
+
+**Does cwm replace Claude Code?**
+No. It launches Claude Code for you, with the right config folder and a stable
+session folder name. You still need Claude Code installed (≥ 2.1.234).
+
+**Which platforms are supported?**
+Linux, Windows and macOS on amd64 and arm64. macOS builds start with v0.6.0.
+Some parts haven't been verified on real Windows and macOS hardware yet
+(autostart, opening a terminal window from the dashboard). See the
+[Roadmap](Roadmap).
+
+**Does it cost anything?**
+No. cwm is free and open source. It doesn't change how your Claude accounts are
+billed.
+
+## Accounts and data
+
+**Do I need more than one account to use cwm?**
+No. With one account you still get the private workspace, device sync,
+cross-OS resume, the session browser and the dashboard.
+
+**What happens to my sessions when I switch accounts?**
+Nothing. Sessions belong to the workspace, not to an account. Every account sees
+the same history. See [Accounts](Accounts).
+
+**Do my credentials sync to my other devices?**
+Never. Account folders live outside the synced folder. Log in once per device
+for each account you use there.
+
+**Does cwm send any data anywhere?**
+No telemetry and no cloud. Sync is peer-to-peer between your devices. See
+[Privacy & Data](Privacy-and-Data) for every network connection.
+
+**Can I keep using my existing `~/.claude` setup?**
+Yes. `cwm import` copies it into the workspace without modifying the original.
+Sessions you start with plain `claude` keep working on that machine, but they
+won't be pinned for cross-device resume.
+
+**Can I keep separate workspaces, for example work and personal?**
+Locally, yes: point `CWM_HOME` at a different folder for each one (for example
+`CWM_HOME=~/.cwm-work cwm …`). Each has its own workspace and accounts. Device
+sync, however, uses the fixed Syncthing folder ID `cwm-workspace`, so only one
+workspace per device can be synced today.
+
+## Sync
+
+**Do I need Syncthing?**
+Only for syncing between devices. On a single machine, cwm works without it.
+
+**Why Syncthing and not a cloud drive?**
+It's peer-to-peer and encrypted, with no third-party copy of your sessions. cwm
+can also automate it fully through its local API (`cwm pair`).
+
+**Are my repos synced too?**
+No. Repos move through git. cwm records each repo's origin in `repos.tsv` and
+clones it on demand on other devices. Uncommitted work travels on
+`sync/<host>` branches. See [Sessions & Resume](Sessions-and-Resume).
+
+**What if I delete something by accident?**
+Deletions sync, but Syncthing keeps old versions for 30 days in `.stversions/`
+on the other devices. See [Device Sync](Device-Sync#versioning-and-deletions).
+
+**Can two devices work on the same session at the same time?**
+Avoid it. Session files are append-only transcripts. Two devices writing the
+same session at once can produce a Syncthing conflict copy. Different sessions
+on different devices are fine.
+
+## Dashboard
+
+**Is the dashboard reachable from my network?**
+No. It binds to `127.0.0.1` by default. Exposing it takes an explicit
+`cwm agent --bind …`, and you should put TLS in front of it. See
+[Auto-Start & Service](Auto-Start-and-Service#exposing-the-dashboard-on-a-network-advanced).
+
+**Why does Resume open a separate terminal window?**
+Claude Code is an interactive terminal app. Until v0.8 adds a terminal inside
+the dashboard, cwm opens a real terminal for it. On a headless machine you get
+the command to copy instead.
+
+**Can I turn off the browser opening at login?**
+Yes: `cwm service install --no-open`. To remove autostart completely, run
+`cwm service uninstall`.
+
+**Does the animated background waste CPU?**
+It is capped at 30 fps, pauses when the tab is hidden, freezes after 30 seconds
+without input, and respects reduced-motion settings. Turn it off with `b`.
+
+## Windows
+
+**Windows says "unrecognized app" or Defender deletes `cwm.exe`. Is it safe?**
+The binaries aren't code-signed, and each release is a new file. Use the
+one-line installer or extract with `tar` to avoid SmartScreen, and check the
+SHA-256 against `checksums.txt`. See [Windows SmartScreen](Windows-SmartScreen).
+
+**What is `cwmd.exe`?**
+The same program, linked as a Windows GUI app so the logon task never flashes a
+console window. Double-click it to open the dashboard.
+
+## Project
+
+**How can I help?**
+Report bugs, improve the docs, or pick up an issue. See [Contributing](Contributing)
+and [Reporting Issues](Reporting-Issues). A ⭐ on the repo helps others find it.
+
+**Where do I report a security problem?**
+Privately, as described in [SECURITY.md](https://github.com/Mr-JoE1/cwm/blob/main/SECURITY.md).
+Never in a public issue.
+
+---
+
+**See also:** [Getting Started](Getting-Started) · [Troubleshooting](Troubleshooting) · [Privacy & Data](Privacy-and-Data)

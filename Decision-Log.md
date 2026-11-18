@@ -1,0 +1,110 @@
+An index of every architectural decision, one line each. The full text, with reasoning, lives in the repo: [docs/PLAN.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/PLAN.md) (D1–D27, D31–D46) and [docs/ARCH-V2.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/ARCH-V2.md#decisions-maintainer-2026-11-18) (D28–D30, D47, D48).
+
+## How decisions work
+
+- Decisions are numbered **D1, D2, …** and dated. PLAN.md lists them newest first.
+- A decision is **binding until a newer entry supersedes it**. A superseding entry says so explicitly. Example: D36 supersedes D27's "macOS has no terminal path".
+- Numbers are never reused. D31–D39 (v0.6) and D40–D46 (v0.7) were assigned on parallel branches, so v0.7 started at D40 to avoid collisions.
+- **Adding one:** if your change affects architecture, a security property, a dependency, the sync layout or a public contract (CLI output, `--json` shapes, `/api/*`), add an entry with the **next free number, currently D49**, to `docs/PLAN.md` in the same PR, and cite it in the commit message, e.g. `feat(gui): … (D49)`. See [Contributing](Contributing#design-decisions).
+
+| Src | Link |
+|---|---|
+| PLAN | [docs/PLAN.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/PLAN.md) |
+| ARCH | [docs/ARCH-V2.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/ARCH-V2.md) |
+
+## v0.1 — foundations (2026-11-02)
+
+| # | Decision | Src |
+|---|---|---|
+| D1 | Product name `cwm` (Claude Workspace Manager), repo `Mr-JoE1/cwm`, MIT license | PLAN |
+| D2 | Workspace dir stays `~/.claude-me` in v0.1; v0.2 makes it configurable with migration | PLAN |
+| D3 | Session identity via `CLAUDE_CODE_PROJECT_DIR_NAME` pinning, not OS path slugs: the cross-OS core | PLAN |
+| D4 | `repos.tsv` TSV manifest (name, tab, origin URL), written by the SessionStart hook | PLAN |
+| D5 | WIP handoff via `sync/<sanitized-hostname>` branches; non-force pushes; hooks always exit 0 | PLAN |
+| D6 | Sync engine is Syncthing P2P; pairing automated via its REST API; no cloud service, ever | PLAN |
+| D7 | GUI is an embedded localhost web UI in the Go binary; the CLI stays first-class | PLAN |
+| D8 | `cl` kept as a legacy alias for `cwm` for one major version | PLAN |
+| D9 | `doctor` is local-only by default; `--net` opts into the SSH probe | PLAN |
+
+## v0.2 — accounts and workspace (2026-11-02 / 03)
+
+| # | Decision | Src |
+|---|---|---|
+| D10 | cwm is all-in-one: absorbs every account-switcher feature, no dependency on other tools | PLAN |
+| D11 | Workspace-first: `workspace/` (synced) + `accounts/<name>/` (credentials, never synced) + `launch/<account>/` (assembled, `CLAUDE_CONFIG_DIR`) | PLAN |
+| D12 | Account "usage lens" = identity + login freshness only; no fabricated usage numbers | PLAN |
+| D13 | MCP = `workspace/mcp.json` + `--mcp-config` at launch; `.claude.json` never rewritten | PLAN |
+| D14 | Link modes symlink/junction/copy, probed at init, stored as `link_mode` in `config.toml` | PLAN |
+| D15 | Hooks are `cwm hook session-start` / `session-end` subcommands wired from the generated `settings.json` | PLAN |
+
+## v0.3 — automated pairing (2026-11-03)
+
+| # | Decision | Src |
+|---|---|---|
+| D16 | Deletions sync normally; safety net is staggered versioning, 30 days; "ignore-delete" advice withdrawn | PLAN |
+| D17 | cwm never supervises the Syncthing daemon; `cwm pair --start` spawns one detached instance | PLAN |
+| D18 | Syncthing folder ID is the fixed string `cwm-workspace` on every device | PLAN |
+
+## v0.4 — session browser (2026-11-04 / 09)
+
+| # | Decision | Src |
+|---|---|---|
+| D19 | Session discovery: raw `projects/*/<uuid>.jsonl` is the source of truth; the index file only enriches | PLAN |
+| D20 | Resume reuses the launcher passthrough (`claude --resume <id>` via `Open`); no second launch path | PLAN |
+| D21 | `cwm wip dirty` scans the local repos root only | PLAN |
+| D22 | CI platform contract: windows runs build/vet/platform logic; POSIX-stub tests skip with a message; real-Windows test is opt-in | PLAN |
+
+## v0.5 — web dashboard (2026-11-17)
+
+| # | Decision | Src |
+|---|---|---|
+| D23 | GUI stack: stdlib `net/http` + `embed`, vanilla JS, no build step, no new deps, no tray icon | PLAN |
+| D24 | GUI security model: loopback bind, random token → HttpOnly cookie, auth on `/api/*`, POST + CSRF header, Host allow-list | PLAN |
+| D25 | Installers: tar.gz/zip + `.deb` via goreleaser nfpms; no scoop/brew; winget deferred to v1.0 | PLAN |
+| D26 | One data layer: CLI `--json` and `/api/*` share the `internal/status` structs | PLAN |
+| D27 | GUI actions open a real terminal from argv arrays only; 501 + copyable command when none exists; HMAC-derived CSRF value | PLAN |
+
+## Architecture v2 (2026-11-18)
+
+| # | Decision | Src |
+|---|---|---|
+| D28 | No Docker: containers can't open the host browser/terminals or share the IDE's Claude config; native install only | ARCH |
+| D29 | Install URL: GitHub Pages `https://mr-joe1.github.io/cwm/install.sh` / `.ps1` until a project domain exists | ARCH |
+| D30 | Dependencies: v0.8 may add exactly two (a PTY library with ConPTY, a WebSocket library); otherwise stdlib + BurntSushi/toml | ARCH |
+
+## v0.6 — one-line install + always-on (2026-11-18)
+
+| # | Decision | Src |
+|---|---|---|
+| D31 | `cwm agent` = the GUI server made persistent: token in `server.toml` (0600), saved port, single-instance lock, rotation via polling, token never logged | PLAN |
+| D32 | Non-loopback bind only via explicit `--bind`; plain-HTTP warning; Host allow-list grows by the bind IP + `--allow-host` | PLAN |
+| D33 | Live updates via SSE from a cheap 5 s snapshot diff; additive `/api/events`, `/api/agent`, `/healthz`, `/login` | PLAN |
+| D34 | Autostart per user, split into agent + opener: systemd `--user` + XDG, Task Scheduler (HKCU Run fallback), LaunchAgents | PLAN |
+| D35 | Windows without consoles: `cwmd.exe` (`-H=windowsgui`) runs `cwm.exe` hidden; double-clicked `cwm.exe` opens the dashboard | PLAN |
+| D36 | macOS is a first-class target: darwin builds; Terminal.app via `osascript` with tested two-layer quoting | PLAN |
+| D37 | Installers verify or refuse: mandatory SHA-256 against `checksums.txt`, per user, marked PATH lines, harness-tested | PLAN |
+| D38 | CLI conveniences: `--version`/`-v`; single-dash long flags (not for claude passthrough); new reserved names | PLAN |
+| D39 | CI covers what v0.6 ships: `feat/**` pushes, darwin/windows vet, legacy kit, shellcheck, installer harness, PS 5.1 parse; Pages workflow | PLAN |
+
+## v0.7 — cyber UI + brand (2026-11-18)
+
+| # | Decision | Src |
+|---|---|---|
+| D40 | Brand: hexagon + terminal-prompt mark, hand-written SVG, legible at 16 px | PLAN |
+| D41 | Design tokens, dark-first; light theme passes WCAG AA; system font stacks only | PLAN |
+| D42 | No-flash theme via a synchronous external `/theme.js` (CSP forbids inline scripts) | PLAN |
+| D43 | The background costs nothing when idle: ≤ 30 fps, pauses when hidden, freezes after 30 s without input | PLAN |
+| D44 | Feedback via toasts; the 501 fallback is a sticky toast with a Copy button | PLAN |
+| D45 | Live updates: feature-detected SSE, else 15 s polling; tolerant client | PLAN |
+| D46 | Asset rules enforced by test: no external refs, no HTML sinks, no inline script/style, 150 KB budget | PLAN |
+
+## Planned direction (2026-11-18)
+
+| # | Decision | Src |
+|---|---|---|
+| D47 | Web-only UX: the browser dashboard is the only UI; interactive sessions and logins run in the in-dashboard terminal; every CLI action gets a web equivalent | ARCH |
+| D48 | Stats are local and derived from the synced session JSONL only; tokens shown as counts; optional cost labelled an estimate | ARCH |
+
+---
+
+**See also:** [Architecture](Architecture) · [Roadmap](Roadmap) · [Contributing](Contributing)
