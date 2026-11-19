@@ -32,7 +32,7 @@ With autostart, the dashboard opens by itself at every login
 | 2 | **Projects** | The workspace's session folders with session counts and last activity. | `cwm list` |
 | 3 | **Devices** | Paired devices: connected or not, address, data in and out, sync completion. Has a **Pair device** form. | `cwm devices`, `cwm pair` |
 | 4 | **WIP** | Local repos with uncommitted changes: what to commit or push before you switch devices. | `cwm wip dirty` |
-| 5 | **Health** | The `cwm doctor` checks as ok / warn / fail pills (local checks only, no SSH probe). | `cwm doctor` |
+| 5 | **Health** | The `cwm doctor` checks as ok / warn / fail pills (local checks only, no SSH probe), plus **Copy debug logs** and **Report a bug**. | `cwm doctor`, `cwm debug` |
 
 | Projects (light theme) | Health (light theme) |
 |---|---|
@@ -47,6 +47,32 @@ first. The project must be in the workspace's repo list, and the session must
 be one cwm found in the workspace: the browser can never run an arbitrary
 command. With no terminal available (a headless box), a toast shows the
 command with a **Copy** button instead.
+
+*v0.6.1:* before opening the window, the dashboard checks that it can find
+Claude Code. If it can't, no window opens; a toast says *"Claude Code is
+needed first"* and carries the official install command with a **Copy**
+button. If Claude Code was found outside your `PATH`, a second toast shows the
+command that puts its folder on `PATH`, also with **Copy**. A window whose
+command fails now stays open with the error until you press Enter. Details:
+[Troubleshooting](Troubleshooting#claude-code-not-found).
+
+### Copy debug logs
+
+*v0.6.1.* When something goes wrong, press **Copy debug logs**: on the Health
+tab, the bug icon in the header, or in the footer (shortcut `d`). The
+dashboard collects one redacted report (versions, agent and service state,
+where it finds `claude`, config keys, workspace and account names with counts,
+Syncthing, health checks, recent logs and API errors), copies it to the
+clipboard and confirms with *"Debug logs copied (N lines) — paste into a
+GitHub issue"*. If the browser blocks clipboard access, a window shows the
+report already selected, with a **Select all** button. **Report a bug** opens
+the [bug report form](https://github.com/Mr-JoE1/cwm/issues/new?template=bug_report.yml) in a new tab, where the report
+goes into the *Debug logs* field.
+
+The report never holds tokens, e-mail addresses, keys or your user name, and
+account folders are never read; still give it a quick read before posting.
+The same report comes from `cwm debug --copy` in a terminal
+([CLI Reference](CLI-Reference#cwm-debug)).
 
 ### Pair from the browser
 
@@ -63,7 +89,8 @@ The **Pair device** form on the Devices tab runs the same pairing code as
   30 seconds without input, and shows a still frame if your system asks for
   reduced motion. The ✦ button (or `b`) turns it off.
 - **Toasts** report the result of every action. A "no terminal" toast stays
-  until you close it and carries the command to copy.
+  until you close it and carries the command to copy; so do the Claude Code
+  install and `PATH` toasts (v0.6.1).
 - **Phone layout:** on narrow screens (down to 360 px), tables turn into cards
   with full-width buttons.
 
@@ -90,6 +117,7 @@ Press `?` in the dashboard to see them.
 | `t` | Cycle theme (system → dark → light) |
 | `b` | Animated background on / off |
 | `r` | Refresh the current tab |
+| `d` | Copy debug logs (v0.6.1) |
 | `?` | Show the shortcuts |
 | `Esc` | Close the dialog / leave the filter |
 | `←` `→` | Move between tabs when a tab has focus |
@@ -102,7 +130,8 @@ The dashboard listens on `127.0.0.1` only, needs the per-user key (cookie or
 `Authorization: Bearer`), checks a CSRF header on every action, rejects
 unexpected `Host` headers (DNS rebinding), validates every input against an
 allowlist, and never returns credentials. The page loads nothing from the
-internet. Details: [Security Model](Security-Model) and
+internet; the only outside link is **Report a bug**, which opens GitHub in a
+new tab when you click it. Details: [Security Model](Security-Model) and
 [Privacy & Data](Privacy-and-Data).
 
 ---

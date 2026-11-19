@@ -29,11 +29,12 @@ cwm <repo> [new|last] [claude args...]      open a repo (clone on demand)
 | [`gui`](#cwm-gui) | Run the agent in the foreground and open it |
 | [`service`](#cwm-service) | Autostart at login (per user, no admin) |
 | [`doctor`](#cwm-doctor) | Workspace health checks |
+| [`debug`](#cwm-debug) | Redacted debug report for bug reports (*v0.6.1*) |
 | [`version`](#cwm-version) | Version information |
 | [`hook`](#cwm-hook) | Hook entry points (called by Claude Code) |
 | `help [command]` | Help for cwm or a command |
 
-`agent`, `dashboard` and `service` arrive with v0.6 (on `main`, not yet tagged).
+`agent`, `dashboard` and `service` arrived with v0.6.0; `debug` arrives with v0.6.1.
 
 ## Global flags
 
@@ -43,6 +44,7 @@ Global flags go **before** the command (`cwm --account work open app`).
 |---|---|
 | `--account <name>` | Use this account for this invocation instead of the default |
 | `--dry-run` | Mutating commands print their plan and change nothing |
+| `--hold-on-error` | If the command fails, wait for Enter before exiting, so a terminal window opened by the dashboard stays readable (*v0.6.1*; the dashboard adds it to every launch, same as `CWM_HOLD_ON_ERROR=1`) |
 | `-v`, `--version` | Print the version |
 | `-h`, `--help` | Help |
 
@@ -262,7 +264,40 @@ cwm doctor [--net] [--json]
 
 Local health checks with `ok:` / `warn:` / `FAIL:` lines and a summary. `--net`
 adds an SSH probe to `git@github.com`. Every check is explained in
-[Troubleshooting](Troubleshooting).
+[Troubleshooting](Troubleshooting). From v0.6.1 the `claude-binary` check
+names the exact `claude` file cwm uses and how it was found
+(`$CWM_CLAUDE`, `config.toml claude_path`, `PATH`, or a well-known install
+folder), with the command that puts its folder on `PATH` when it isn't.
+
+### `cwm debug`
+
+```text
+cwm debug [--copy]
+```
+
+*v0.6.1.* Prints one plain-text report for bug reports, the same one the
+dashboard's **Copy debug logs** button produces: cwm version and commit, OS,
+Go version, the agent (pid, port, bind, uptime), `cwm service status`, where
+cwm found `claude` and the `PATH` it searched, `config.toml` keys, workspace
+and account names with counts, Syncthing status, `cwm doctor`, about 200 lines
+of `~/.cwm/logs/`, and the agent's recent API errors. When an agent is running,
+the report also shows the agent's own view of `claude` (its `PATH` can differ
+from your shell's) and its error list.
+
+The whole report is **redacted** before it is printed: tokens and anything
+under a secret-looking key, 64-character hex strings, e-mail addresses, SSH
+and other private keys, your home folder (shown as `~`) and your user name
+inside paths. Account folders and `.credentials.json` are never read. Read it
+once before you post it anyway.
+
+| Flag | Meaning |
+|---|---|
+| `--copy` | Put the report on the clipboard instead of printing it: `clip.exe` (Windows), `pbcopy` (macOS), `wl-copy`, `xclip` or `xsel` (Linux, first one installed). If none works, the report is printed and the reason goes to stderr. |
+
+```sh
+cwm debug --copy          # then paste into the bug report form
+cwm debug > debug.txt     # or save it
+```
 
 ### `cwm version`
 
@@ -307,6 +342,11 @@ Views share one data layer with the dashboard API, so the JSON matches the
 | `CWM_REPOS_ROOT` | Where repos are cloned (default `~/repos`) |
 | `CWM_SYNCTHING_URL`, `CWM_SYNCTHING_API_KEY` | Point cwm at a non-default Syncthing endpoint |
 | `CWM_SERVICE_DRYRUN=1` | `cwm service` prints plans only |
+| `CWM_CLAUDE` | Use this `claude` executable; it must exist (*v0.6.1*) |
+| `CWM_CLAUDE_NO_SEARCH=1` | Look for `claude` on `PATH` and in the explicit settings only, not in the usual install folders (*v0.6.1*) |
+| `CWM_GLYPHS=ascii\|unicode` | Force ASCII (`ok`, `[x]`, `!`) or Unicode (`✓`, `✗`, `⚠`) in cwm's output; default: ASCII on Windows consoles and pipes that aren't UTF-8 (*v0.6.1*) |
+| `CWM_HOLD_ON_ERROR=1` | Same as `--hold-on-error` |
+| `NO_COLOR`, `CWM_INSTALL_FANCY=1` | Installer colours off / terminal look forced ([Installation](Installation#what-you-will-see)) |
 | `CWM_INSTALL_DIR`, `CWM_VERSION`, `CWM_NO_SERVICE`, `CWM_NO_OPEN`, `CWM_UNINSTALL` | Installer options ([Installation](Installation#installer-options)) |
 
 ## Exit codes
@@ -320,8 +360,10 @@ Windows, exits with Claude Code's exit code).
 A repo can't be named after a cwm command:
 
 ```text
-init import open list wip doctor account mcp hook version help statusline gui pair devices sessions agent service dashboard
+init import open list wip doctor account mcp hook version help statusline gui pair devices sessions agent service dashboard debug
 ```
+
+`debug` is reserved from v0.6.1: a repo named `debug` opens with `cwm open debug`.
 
 ## Legacy: the v0.1 bash kit
 

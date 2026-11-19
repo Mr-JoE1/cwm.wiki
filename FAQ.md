@@ -94,6 +94,19 @@ the command to copy instead.
 Yes: `cwm service install --no-open`. To remove autostart completely, run
 `cwm service uninstall`.
 
+**cwm says Claude Code isn't installed, but it is.**
+Its folder probably isn't on the `PATH` the cwm agent started with (common on
+Windows right after installing Claude Code). From v0.6.1 cwm also searches the
+usual install folders and remembers what it finds. See
+[Claude Code not found](Troubleshooting#claude-code-not-found).
+
+**Is the debug report safe to paste into a public issue?**
+It is built to be (v0.6.1): tokens, secrets, e-mail addresses, private keys,
+your home folder and your user name are removed, and account folders and
+credentials are never read. Project and repo names stay, because they help
+with the diagnosis. Read it once before posting and remove anything you'd
+rather not share. See [The debug bundle](Troubleshooting#the-debug-bundle).
+
 **Does the animated background waste CPU?**
 It is capped at 30 fps, pauses when the tab is hidden, freezes after 30 seconds
 without input, and respects reduced-motion settings. Turn it off with `b`.

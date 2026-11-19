@@ -66,7 +66,7 @@ Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'
                          img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 ```
 
-All `/api/*` responses carry `Cache-Control: no-store` and `Content-Type: application/json; charset=utf-8`.
+All `/api/*` responses carry `Cache-Control: no-store` and `Content-Type: application/json; charset=utf-8`, except [`/api/debug`](#get-apidebug), which is `text/plain; charset=utf-8`.
 
 ## Errors
 
@@ -76,7 +76,9 @@ Every non-2xx `/api/*` response has this body:
 { "error": "human-readable message", "command": "cwm account add work" }
 ```
 
-`command` is present only when a terminal launch did not happen (501 or 500 on launch endpoints). It is the exact command to copy into a terminal.
+`command` is present only when a terminal launch did not happen (501 or 500 on launch endpoints, or 424 when Claude Code is missing, *v0.6.1*). It is the exact command to copy into a terminal: the cwm command for 501/500, the official Claude Code install command for 424.
+
+*v0.6.1:* the agent remembers its last 100 non-2xx `/api/*` answers (time, method, endpoint, status, message) in memory for the [debug bundle](#get-apidebug). 401s are not recorded.
 
 ## Unauthenticated routes
 
@@ -114,6 +116,8 @@ All read endpoints are `GET` (or `HEAD`), need auth, and do **not** need CSRF.
 | [`/api/wip`](#get-apiwip) | repos with uncommitted work | 200, 500 |
 | [`/api/doctor`](#get-apidoctor) | health checks | 200 |
 | [`/api/csrf`](#get-apicsrf) | derived CSRF value | 200 |
+| [`/api/claude`](#get-apiclaude) | where cwm finds Claude Code (*v0.6.1*) | 200 |
+| [`/api/debug`](#get-apidebug) | redacted plain-text debug bundle (*v0.6.1*) | 200 |
 | [`/api/events`](#live-events-sse) | SSE stream | 200 |
 
 ### `GET /api/version`
@@ -154,6 +158,7 @@ What the setup wizard needs. An unreachable Syncthing is normal before pairing, 
 | `deviceID` | string, omitted when Syncthing is unreachable | this device's Syncthing ID |
 | `paired` | int | configured peers other than this device |
 | `syncthing` | bool | the local Syncthing API answered |
+| `claude` | object (*v0.6.1*) | `{found, path?, onPath, pathHint?, install, error?}`: the wizard's view of the claude lookup, cached for 5 s. Full details: [`/api/claude`](#get-apiclaude). |
 
 `500` when the config cannot be read.
 
@@ -234,6 +239,43 @@ Same data as `cwm doctor --json`. **Never runs the SSH probe** (`--net`): the da
 
 The derived value for `X-CWM-CSRF`, never the token itself.
 
+### `GET /api/claude`
+
+*v0.6.1.* Where cwm finds Claude Code, resolved fresh on every call (read-only: it never writes `claude_path`), plus what to tell the user. Field names on this endpoint are snake_case.
+
+```json
+{
+  "found": true,
+  "path": "/home/<you>/.local/bin/claude",
+  "source": "discovered",
+  "source_label": "found in a well-known install folder",
+  "on_path": false,
+  "hint": "cwm uses claude at …, but its folder is not on PATH, so a plain `claude` in a new terminal will not find it. …",
+  "path_command": "echo 'export PATH=\"/home/<you>/.local/bin:$PATH\"' >> ~/.profile",
+  "install": [
+    { "label": "Terminal", "command": "curl -fsSL https://claude.ai/install.sh | bash" },
+    { "label": "npm (Node.js 22+)", "command": "npm install -g @anthropic-ai/claude-code" }
+  ],
+  "os": "linux"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `found` | cwm can run `claude` |
+| `path`, `source` | the file, and the lookup step that found it: `env` (`$CWM_CLAUDE`), `config` (`claude_path`), `path` (`PATH`) or `discovered` (a well-known install folder or `npm prefix -g`) |
+| `on_path` | a fresh shell would find this `claude` too |
+| `hint` | one sentence for the user |
+| `path_command` | only when found off `PATH`: the copy-paste command for this OS (PowerShell on Windows, a `~/.profile` / `~/.zprofile` line elsewhere) |
+| `install` | the official install commands from the [Claude Code setup docs](https://code.claude.com/docs/en/setup), recommended first. Windows: PowerShell `irm https://claude.ai/install.ps1 \| iex`, CMD `curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd`, `winget install Anthropic.ClaudeCode`; macOS adds `brew install --cask claude-code`; all add `npm install -g @anthropic-ai/claude-code` |
+| `error` | why it was not found, or why an explicit setting was rejected |
+
+### `GET /api/debug`
+
+*v0.6.1.* The debug bundle behind the dashboard's **Copy debug logs** button and `cwm debug`, as `text/plain`. Sections start with `== title ==`: `version`, `agent`, `service`, `claude`, `config.toml`, `workspace`, `syncthing`, `doctor`, `logs`, `recent API errors`.
+
+The text is **redacted as a whole** before it is sent: tokens and values under secret-looking keys (`token`, `secret`, `key`, `password`, … in any case and in JSON, TOML, env or header form), `?t=…` and similar URL parameters, 64+ character hex strings, e-mail addresses, PEM/SSH private keys, the user's home folder (→ `~`) and user name inside paths, other users' home folders (→ `<user>`). Account folders, `.credentials.json` and `server.toml` are never read. It still needs the token, like every `/api/*` endpoint.
+
 ## Action endpoints
 
 All action endpoints are `POST` with `Content-Type: application/json`, need auth **and** `X-CWM-CSRF`, and accept a single JSON object (≤ 16 KiB, unknown fields rejected). Launch actions open a real terminal window on the machine running the agent (D27).
@@ -243,6 +285,10 @@ All action endpoints are `POST` with `Content-Type: application/json`, need auth
 ```json
 { "launched": true, "command": "cwm open alpha new --resume 3f2c81a4-…" }
 ```
+
+*v0.6.1:* when `claude` was found outside `PATH`, the result also has `"claudePath"` and `"pathHint"` (the command that puts its folder on `PATH`). The terminal actually runs `cwm --hold-on-error …`, so a failure stays readable until Enter; `command` is shown without that flag.
+
+**Claude Code missing** (*v0.6.1*, account add and resume): before opening a window the agent resolves `claude` again (uncached). If it can't be found the response is **424** `{"error":"…","command":"<official install command>"}` and no window opens.
 
 When no terminal can be opened (a headless machine with no `DISPLAY`/`WAYLAND_DISPLAY`, or no terminal found), the response is **501** `{"error":"no terminal found","command":"…"}`. Another launch failure is **500** with the same `command` field.
 
@@ -269,7 +315,7 @@ Request: `{ "name": "work" }`
 | `name` matches `^[a-z0-9][a-z0-9-]{0,31}$` and is not all digits | `400` |
 | account does not exist yet | `409` |
 
-Responses: `200` launch result, `400`, `409`, `500` (config error or launch failure + `command`), `501` (+ `command`).
+Responses: `200` launch result, `400`, `409`, `424` (+ install `command`, v0.6.1), `500` (config error or launch failure + `command`), `501` (+ `command`).
 
 ### `POST /api/sessions/resume`
 
@@ -285,7 +331,7 @@ Request: `{ "project": "alpha", "id": "3f2c81a4-…" }`
 | project is in `repos.tsv` | `404` (open it once with `cwm open <project>`) |
 | session is a discovered session of that project | `404` |
 
-Responses: `200` launch result, `400`, `404`, `409`, `500`, `501` (+ `command`).
+Responses: `200` launch result, `400`, `404`, `409`, `424` (+ install `command`, v0.6.1), `500`, `501` (+ `command`).
 
 ### `POST /api/pair`
 
@@ -363,6 +409,8 @@ curl -s "$BASE/healthz"
 curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/agent"
 curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/sessions?project=alpha&limit=10"
 curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/doctor"
+curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/claude"     # v0.6.1
+curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/debug"      # v0.6.1, plain text
 
 # an action: Bearer + CSRF header + JSON content type
 curl -s -X POST "$BASE/api/pair" \

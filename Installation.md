@@ -1,16 +1,15 @@
 cwm is one self-contained binary (plus `cwmd.exe` on Windows). Install it per
 user with one line, from a release archive, from a `.deb`, or from source.
 
-**On this page:** [One-line install](#one-line-install) · [Installer options](#installer-options) · [What the installer does](#what-the-installer-does) · [Manual downloads](#manual-downloads) · [Verifying checksums](#verifying-checksums) · [Install from source or main](#install-from-source-or-main) · [Upgrading](#upgrading) · [Uninstall](#uninstall)
+**On this page:** [One-line install](#one-line-install) · [What you will see](#what-you-will-see) · [Installer options](#installer-options) · [What the installer does](#what-the-installer-does) · [Manual downloads](#manual-downloads) · [Verifying checksums](#verifying-checksums) · [Install from source or main](#install-from-source-or-main) · [Upgrading](#upgrading) · [Uninstall](#uninstall)
 
-> [!IMPORTANT]
+> [!NOTE]
 > **Release status.** The one-line installers, the always-on agent and the macOS
-> builds arrive with **v0.6.0**. They are merged on `main`, but v0.6.0 isn't
-> tagged yet, and the installer URLs go live with it. The latest release is
-> **v0.5.0** (Linux and Windows archives plus `.deb`, no macOS build, no
-> agent/autostart). Until v0.6.0 ships, use
-> [`go install …@main`](#install-from-source-or-main) to get the current
-> features, or a [v0.5.0 download](#manual-downloads).
+> builds shipped with **v0.6.0**, the current release. **v0.6.1** (in
+> progress) adds the step-by-step installer look described below, readable
+> output on old Windows consoles, and finds Claude Code even when its folder
+> is not on `PATH`. Until it is tagged, the installer pages and features
+> marked *v0.6.1* need [`go install …@main`](#install-from-source-or-main).
 
 ## One-line install
 
@@ -30,6 +29,78 @@ No sudo, no admin rights. The scripts are plain text, so you can read them first
 [install.sh](https://github.com/Mr-JoE1/cwm/blob/main/scripts/install.sh) ·
 [install.ps1](https://github.com/Mr-JoE1/cwm/blob/main/scripts/install.ps1).
 
+cwm drives **Claude Code**, which you install separately with its official
+installer (from the [Claude Code setup docs](https://code.claude.com/docs/en/setup)):
+
+```sh
+curl -fsSL https://claude.ai/install.sh | bash      # macOS, Linux, WSL
+```
+
+```powershell
+irm https://claude.ai/install.ps1 | iex             # Windows PowerShell
+```
+
+Other official options: `brew install --cask claude-code` (macOS),
+`winget install Anthropic.ClaudeCode` (Windows), or
+`npm install -g @anthropic-ai/claude-code` (Node.js 22+). Order doesn't
+matter: cwm finds Claude Code later, even if its folder isn't on `PATH` yet
+(see [Troubleshooting](Troubleshooting#claude-code-not-found)).
+
+## What you will see
+
+*v0.6.1.* Both installers print the same layout: a small banner, eight
+numbered steps, the output of the `cwm` commands they run indented under their
+step, and a summary box at the end.
+
+```text
+  Claude Workspace Manager  installer … cwm v0.6.1
+
+[1/8] Detecting platform … ✓ linux/amd64 release v0.6.1 (latest)
+[2/8] Downloading cwm_0.6.1_linux_amd64.tar.gz … ✓ 3.9 MB
+[3/8] Verifying SHA-256 … ✓ checksum OK 1f54bd68de3b
+[4/8] Installing … ✓ ~/.local/bin/cwm cwm 0.6.1 (linux/amd64, …)
+[5/8] Updating PATH … ✓ added ~/.local/bin to PATH in ~/.profile
+[6/8] Initializing workspace …
+      │ ✓ cwm home initialized at /home/<you>/.cwm
+      ✓ workspace ready
+[7/8] Installing login autostart …
+      │ …
+      ✓ the agent starts at every login
+[8/8] Opening the dashboard …
+      │ cwm dashboard: agent pid 4242 at http://127.0.0.1:47800/
+      ✓ dashboard opened in your browser
+
+  ╭──────────────────────────────────────────────╮
+  │ cwm v0.6.1 is installed                      │
+  │   binary      ~/.local/bin/cwm               │
+  │   dashboard   http://127.0.0.1:47800/        │
+  │ Next steps …                                 │
+  │ Uninstall …                                  │
+  ╰──────────────────────────────────────────────╯
+```
+
+- **Colours:** green for done, yellow for warnings, red for failures, dim for
+  details. Set **`NO_COLOR=1`** to drop the colours (the layout and glyphs
+  stay).
+- **Logs and pipes:** when the output is not a terminal (piped, redirected,
+  CI, `TERM=dumb`), it is plain ASCII with no escape codes, so logs stay
+  greppable (`ok`, `!!`, `xx` instead of `✓`, `!`, `✗`).
+  `CWM_INSTALL_FANCY=1` forces the terminal look.
+- **Checksum:** only the first 12 hex characters are shown; the full hash is
+  still checked.
+- **Skipped steps** say so: `- skipped (--no-service)`.
+
+> [!NOTE]
+> **Text encoding on Windows.** The old Windows console (conhost) uses an OEM
+> code page, which turned cwm's `✓` into `Γ£ô` in v0.6.0. From v0.6.1,
+> install.ps1 switches the console to UTF-8 for its own run only and restores
+> it afterwards (also on errors), uses `√ ! x` and single-line boxes that every
+> console font can draw, and full Unicode in Windows Terminal and VS Code.
+> cwm itself prints ASCII (`ok`, `[x]`, `!`, `-`) on consoles and pipes that
+> aren't UTF-8, and Unicode where it is safe. Force either with
+> `CWM_GLYPHS=ascii` or `CWM_GLYPHS=unicode`. Under `irm | iex`, a failed
+> install no longer closes your PowerShell window.
+
 ## Installer options
 
 `install.sh` takes flags after `sh -s --`. `irm | iex` can't pass parameters, so
@@ -42,6 +113,8 @@ on Windows use environment variables, or the scriptblock form.
 | Don't open the dashboard at the end | `--no-open` | `$env:CWM_NO_OPEN='1'` or `-NoOpen` |
 | Uninstall (keeps your workspace) | `--uninstall` | `$env:CWM_UNINSTALL='1'` or `-Uninstall` |
 | Install somewhere else | `CWM_INSTALL_DIR=/path` | `$env:CWM_INSTALL_DIR='C:\path'` |
+| No colours (*v0.6.1*) | `NO_COLOR=1` | `$env:NO_COLOR='1'` |
+| Terminal look even when piped (*v0.6.1*) | `CWM_INSTALL_FANCY=1` | `$env:CWM_INSTALL_FANCY='1'` |
 
 ```sh
 curl -fsSL https://mr-joe1.github.io/cwm/install.sh | sh -s -- --version v0.6.0 --no-service
@@ -52,6 +125,8 @@ curl -fsSL https://mr-joe1.github.io/cwm/install.sh | sh -s -- --version v0.6.0 
 ```
 
 ## What the installer does
+
+The eight steps, in order:
 
 1. Detects your OS and CPU (amd64 or arm64) and finds the latest release (or
    the one you asked for).

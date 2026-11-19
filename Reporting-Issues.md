@@ -28,13 +28,33 @@ The [bug form](https://github.com/Mr-JoE1/cwm/issues/new?template=bug_report.yml
 | What happened | ✅ | one or two sentences |
 | Steps to reproduce | ✅ | numbered commands or clicks, starting from a known state |
 | Expected / actual behaviour | ✅ | include the **exact** error message |
-| `cwm doctor --json` output | | see below, **redacted** |
-| Logs | | see below, **redacted** |
+| Debug logs (preferred, v0.6.1) | | **Copy debug logs** in the dashboard, or `cwm debug --copy`; redacted automatically |
+| `cwm doctor --json` output | | only if you couldn't attach debug logs; see below, **redacted** |
+| Other logs or terminal output | | see below, **redacted** |
 | Checklist | ✅ | searched for duplicates; removed personal data |
 
 A good reproduction is short and starts from a clean state. You can often reproduce with a throwaway home directory (`HOME=$(mktemp -d) cwm …`), which also avoids leaking your real paths.
 
 ## What to attach
+
+**Easiest (v0.6.1): the debug bundle.** In the dashboard press **Copy debug
+logs** (Health tab, header bug icon or footer), or run:
+
+```sh
+cwm debug --copy          # copies the report; prints it if no clipboard tool works
+cwm debug > debug.txt     # or save it and paste the contents
+```
+
+Paste it into the *Debug logs* field. It already covers items 1, 2 and 4
+below: versions, OS, agent and service state, which `claude` cwm uses, config
+keys, account and project names with counts, Syncthing, doctor, recent logs
+(agent, terminal launches, WIP, Syncthing) and the agent's recent API errors.
+It is redacted automatically (tokens, secrets, e-mails, private keys, home
+folder, user name; credentials are never read). Hostnames, repo names and
+anything unusual you typed may remain, so read it before posting. What it
+contains in detail: [Troubleshooting](Troubleshooting#the-debug-bundle).
+
+On v0.6.0, or when you can't run it, attach these instead:
 
 **1. Version and health checks**
 
