@@ -17,33 +17,37 @@ checks (never with the SSH probe).
 
 ### Normal warnings on a fresh install
 
-On a new Go install, before your first launch, these warnings are expected and
-harmless:
+Since *v0.6.2* a fresh install is quiet. The checks for `workspace/settings.json`
+and `workspace/hooks/` report `ok` when those don't exist, because the Go binary
+never uses them: it writes a `settings.json` into each launch folder when it
+assembles one, and runs hooks as `cwm hook …`. The `CLAUDE_CONFIG_DIR`
+shell-profile check no longer runs on Windows. What can remain, all harmless:
 
 ```text
-warn: settings.json missing — hooks not wired (generated when a launch dir is assembled; run `cwm init`)
-warn: no hook scripts in ~/.cwm/workspace/hooks — the Go kit wires hooks via settings.json; …
-warn: CLAUDE_CONFIG_DIR not exported in ~/.bashrc or ~/.profile — run `cwm init` or the cwm bootstrap
+warn: CLAUDE_CONFIG_DIR not exported in ~/.bashrc or ~/.profile — …   (Linux/macOS only; a bash-kit check)
+warn: repos.tsv not readable — no repos recorded yet (open a repo via cwm to create it)
 warn: syncthing not reachable (optional per machine — cwm pair sets it up): …
 ```
 
-Several checks date from the v0.1 bash kit. The Go binary sets
-`CLAUDE_CONFIG_DIR` and wires its hooks per launch, so the `config-dir` and
-`hook-scripts` warnings don't affect it.
+The dashboard behaves the same way: on a machine where Syncthing isn't set up
+yet, the **Devices** tab shows a setup card instead of an error, and nothing
+lands in the debug bundle's *recent API errors*.
 
 ## The checks, one by one
 
 | # | Name (`--json`) | What it checks | If it isn't `ok` |
 |---|---|---|---|
 | 1 | `workspace` | `~/.cwm/workspace` exists | **FAIL.** Run `cwm init`, or on a new device, pair Syncthing so the folder is restored. |
-| 2 | `settings` | `workspace/settings.json` exists and wires hooks (`"hooks"` and `"SessionStart"` keys) | Warn. Expected with the Go binary, whose hooks live in each launch folder's generated `settings.json`. Only the bash kit needs this file. |
+| 2 | `settings` | If `workspace/settings.json` exists, it wires hooks (`"hooks"` and `"SessionStart"` keys) | `ok` when the file doesn't exist (*v0.6.2*: the Go binary writes `settings.json` into each launch folder instead). Warn when it exists without the hook keys. |
 | 3 | `hook-wired` | Every hook command named in that `settings.json` exists and is executable | Only appears on a problem. **FAIL** if a wired hook is missing (re-run `cwm init` or the bash-kit bootstrap); warn if it isn't executable (`chmod +x`). |
 | 4 | `hooks-executable` | Summary: all wired hook commands are fine | Only appears when hooks are wired. |
-| 5 | `hook-scripts` | Bash-kit hook scripts exist in `workspace/hooks` | Warn. Harmless with the Go binary. |
+| 5 | `hook-scripts` | Bash-kit hook scripts exist in `workspace/hooks` | `ok` when there are none and nothing needs them (*v0.6.2*). Warn only when `workspace/settings.json` wires bash-kit `hooks/*.sh` scripts and the folder is empty. |
 | 6 | `stignore` | `workspace/.stignore` (the sync ignore rules) exists | Warn. Run `cwm init` to write it. Without it, machine-local files could sync. |
 | 7 | `claude` | cwm can find `claude` (see [Claude Code not found](#claude-code-not-found)) and its version is **≥ 2.1.234** | Warn. Install or upgrade Claude Code. Older versions can't pin session folder names, so cross-device resume breaks. |
-| 8 | `claude-binary` | *v0.6.1.* The exact `claude` file cwm uses and its source: `$CWM_CLAUDE`, `config.toml claude_path`, `PATH`, or *found in a well-known install folder* | `ok` when its folder is on `PATH`. Warn when it isn't: cwm still works, but `claude` in your own terminals won't. The line ends with the command that fixes it. |
-| 9 | `config-dir` | `CLAUDE_CONFIG_DIR` is exported in `~/.bashrc` or `~/.profile` | Warn. Bash-kit check; the Go binary sets it per launch. Harmless unless you use the bash kit. |
+| 8 | `claude-binary` | *v0.6.1.* The exact `claude` file cwm uses, its source (`$CWM_CLAUDE`, `config.toml claude_path`, `PATH`, or *found in a well-known install folder*) and, since *v0.6.2*, what it answered when probed (`verified: 2.1.319 (Claude Code)`) | `ok` when its folder is on `PATH`. Warn when it is verified but its folder isn't on `PATH`: cwm still works, but `claude` in your own terminals won't. The line ends with the command that fixes it. |
+| 8a | `claude-cleared` | *v0.6.2.* A saved `claude_path` stopped being Claude Code and cwm cleared it | Always `ok` (informational): says which file was dropped and why. See [A stale or wrong claude binary](#a-stale-or-wrong-claude-binary). |
+| 9 | `config-dir` | `CLAUDE_CONFIG_DIR` is exported in `~/.bashrc` or `~/.profile` | Warn. Bash-kit check; the Go binary sets it per launch. Harmless unless you use the bash kit. Not run on Windows (*v0.6.2*). |
+| 9a | `path-duplicates` | *v0.6.2.* Your `PATH` lists some folders more than once | Always `ok` (informational), with the count only. See [Duplicate PATH entries](#duplicate-path-entries). |
 | 10 | `repos-tsv` | `workspace/repos.tsv` is readable and every line is `name<TAB>url` | Warn if unreadable (no repos recorded yet: open one through cwm) or if lines are malformed (fix or delete them). |
 | 11 | `session-folders` | No dash-prefixed (path-named) session folders in `projects/` | Warn, with the folder names. These came from plain `claude` launches and won't resume on another OS. Launch through `cwm open` from now on. |
 | 12 | `wip-log` | Shows the last 3 lines of `~/.cwm/logs/wip.log` | Always `ok`. Read the lines for failed WIP pushes. |
@@ -58,17 +62,26 @@ press **Add account** or **Resume**, or a command prints
 In v0.6.0 the terminal window opened by the dashboard closed before you could
 read this.
 
-**How cwm looks for `claude`** (v0.6.1), in this order:
+**How cwm looks for `claude`** (v0.6.1, verified since v0.6.2), in this order:
 
-1. `$CWM_CLAUDE`, if set (it must point at an executable file);
-2. `claude_path` in `~/.cwm/config.toml`, unless that file is gone;
-3. your `PATH`;
+1. `$CWM_CLAUDE`, if set (it must point at Claude Code);
+2. `claude_path` in `~/.cwm/config.toml`, unless that file is gone or no
+   longer Claude Code;
+3. every `claude` on your `PATH`, in `PATH` order;
 4. the usual install folders: `~/.local/bin` (the official installer),
    `~/.claude/local`, `~/.npm-global/bin`, `/usr/local/bin`,
    `/opt/homebrew/bin`, `~/.bun/bin`, `~/.volta/bin`, nvm's node versions;
    on Windows `%USERPROFILE%\.local\bin`, `%LOCALAPPDATA%\Programs\claude`,
    `%LOCALAPPDATA%\AnthropicClaude`, `%APPDATA%\npm`, WinGet links and scoop
    shims; then `npm prefix -g`.
+
+**Every candidate is checked by what it does, not where it is** (*v0.6.2*).
+cwm runs it with `--version` (5 seconds at most, no input) and only uses it
+when it exits successfully and prints a Claude Code version line, today
+`2.1.319 (Claude Code)`. A file named `claude` that is something else (another
+tool, a broken install, a leftover wrapper) is skipped and the search goes on.
+No folder is trusted or distrusted by name: a Claude Code that lives somewhere
+unusual works as long as it answers like Claude Code.
 
 When it finds `claude` outside `PATH`, cwm uses it right away, remembers it as
 `claude_path` in `config.toml`, and shows the command that puts its folder on
@@ -115,6 +128,59 @@ out and back in. To pin a binary yourself, set `CWM_CLAUDE` or `claude_path`.
 To see which `claude` the **agent** uses (it can differ from your shell's),
 run `cwm debug`: the report has a *claude (as the agent sees it)* section with
 the agent's `PATH`.
+
+### cwm says a claude is "not Claude Code" (unverified candidate)
+
+**Symptoms:** `cwm doctor` prints
+`warn: claude not found (1 candidate(s) found but not Claude Code: <path>: <reason>)`,
+or the dashboard's claude check lists a candidate with `verified: false`.
+
+cwm found a file called `claude` but it did not answer `--version` like Claude
+Code. The reason says what happened:
+
+| Reason | Usually means |
+|---|---|
+| `exit status N` | The program ran and failed: a broken or half-finished install, or a wrapper script pointing at something that's gone |
+| `timed out after 5s` | It waited for something (a GUI app, a prompt, a network call) instead of printing its version |
+| `no Claude Code version line in its --version output` | A different program with the same name |
+| `no output from --version` | A stub or an empty script |
+| `could not run: …` | Not runnable on this system (wrong architecture, missing interpreter) |
+
+Run the file yourself with `--version` to see what it prints. Then reinstall
+Claude Code with the official installer, or point cwm at the right file with
+`CWM_CLAUDE` or `claude_path`. `GET /api/claude` (and `cwm debug`) list up to
+five probed candidates with their results.
+
+### A stale or wrong claude binary
+
+**Symptoms:** `cwm doctor` shows
+`ok: <time> cleared claude_path <path>: <reason> (it no longer verified as Claude Code; …)`.
+
+cwm remembers an off-`PATH` claude as `claude_path` in `config.toml` (v0.6.1).
+If that file later stops being Claude Code (it was uninstalled and something
+else took its place, an update broke it, or you set `claude_path` by hand to the
+wrong file), cwm clears `claude_path`, notes what it dropped and why in
+`~/.cwm/state/claude-cleared.txt`, and looks for claude again. Nothing to do
+unless the search then finds nothing. In that case, install or repair Claude
+Code. A file that is merely missing is skipped without clearing, as before.
+
+`$CWM_CLAUDE` is different: an explicit setting is never second-guessed. If
+it points at something that is not Claude Code, commands fail with
+`CWM_CLAUDE=<path> is not Claude Code (<reason>)` until you fix or unset it.
+
+### Duplicate PATH entries
+
+**Symptoms:** `cwm doctor` shows
+`ok: PATH has N duplicate entries (harmless; cwm does not change PATH)`, and
+`cwm debug` marks the repeated lines with `(duplicate)`.
+
+Some folders appear more than once in the `PATH` the process started with. On
+Windows that usually comes from installers that append to the user `Path` on
+every run, or from the same folder in both the system and the user `Path`.
+It's harmless: the first entry wins and the repeats are skipped. cwm only
+reports it and **never rewrites your PATH**. To tidy it up yourself on Windows,
+edit *Environment Variables* → *Path* (user and system) and remove the repeats,
+then open a new terminal.
 
 ## Common problems
 

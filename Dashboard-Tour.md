@@ -33,6 +33,7 @@ With autostart, the dashboard opens by itself at every login
 | 3 | **Devices** | Paired devices: connected or not, address, data in and out, sync completion. Has a **Pair device** form. | `cwm devices`, `cwm pair` |
 | 4 | **WIP** | Local repos with uncommitted changes: what to commit or push before you switch devices. | `cwm wip dirty` |
 | 5 | **Health** | The `cwm doctor` checks as ok / warn / fail pills (local checks only, no SSH probe), plus **Copy debug logs** and **Report a bug**. | `cwm doctor`, `cwm debug` |
+| 6 | **Accounts** | *v0.6.2.* One card per Claude account with its login state (*no login yet*, *login in progress*, *logged in*, *login failed*) and **Log in again / Retry login**, **Make default**, **Remove** (backup first). An **Add account** form, and a banner when the default account has no login yet. See [Accounts → The Accounts tab](Accounts#the-accounts-tab). | `cwm account add/login/use/remove` |
 
 | Projects (light theme) | Health (light theme) |
 |---|---|

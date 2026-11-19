@@ -191,13 +191,27 @@ Same data as `cwm sessions --json`, newest first.
 
 ### `GET /api/accounts`
 
-Same data as `cwm account list --json`. **Identity fields only, never credentials.**
+Same data as `cwm account list --json`, plus (*v0.6.2*) the login state and freshness. **Identity fields only, never credentials or the account folder.**
 
 ```json
-[ { "name": "main", "email": "<email>", "plan": "…", "default": true, "last_login": "2026-11-18T08:00:00Z" } ]
+[ { "name": "main", "email": "<email>", "plan": "…", "default": true, "last_login": "2026-11-18T08:00:00Z",
+    "is_default": true, "has_recorded_login": true, "last_used": "2026-11-19T07:40:00Z",
+    "login_status": "done", "login_updated": "2026-11-18T08:00:00Z", "config_dir_ready": true },
+  { "name": "lab", "email": "", "plan": "", "default": false,
+    "is_default": false, "has_recorded_login": false,
+    "login_status": "failed", "login_error": "accounts: claude auth login failed: exit status 1", "login_updated": "2026-11-19T08:01:12Z" } ]
 ```
 
-`last_login` (RFC 3339, the credentials file's mtime) is omitted when the account has no login yet.
+| Field | Meaning |
+|---|---|
+| `last_login` | RFC 3339, the credentials file's mtime; omitted before the first login |
+| `is_default` | same as `default` (snake_case, like the other v0.6.2 fields) |
+| `has_recorded_login` | `config.toml` holds this account's login identity (the CLI's signal) |
+| `last_used` | when cwm last assembled `launch/<name>` (every launch does); omitted if never launched |
+| `login_status` | `never`, `in_progress`, `done` or `failed` (see [Accounts → Login states](Accounts#login-states)) |
+| `login_error` | why the last login failed (one line) |
+| `login_updated` | when the state last changed |
+| `config_dir_ready` | default account only: its account folder exists, so a launch can assemble |
 
 ### `GET /api/devices`
 
@@ -208,7 +222,13 @@ Same data as `cwm devices --json`.
     "inBytes": 432013312, "outBytes": 39845888, "completion": 100 } ]
 ```
 
-`503` when Syncthing is not configured or not reachable, `502` when Syncthing answered with an error.
+*v0.6.2:* when Syncthing is not set up or not running on this machine, the answer is **`200`** with an object instead of the array, and it is not recorded as an API error:
+
+```json
+{ "status": "not_configured", "error": "syncthing not configured — …", "hint": "Syncthing keeps the workspace in sync … run `cwm pair --start` on both devices." }
+```
+
+Check for an array first. `502` when Syncthing answered with an error. (Before v0.6.2 the not-configured case was a `503`.)
 
 ### `GET /api/wip`
 
@@ -269,6 +289,11 @@ The derived value for `X-CWM-CSRF`, never the token itself.
 | `path_command` | only when found off `PATH`: the copy-paste command for this OS (PowerShell on Windows, a `~/.profile` / `~/.zprofile` line elsewhere) |
 | `install` | the official install commands from the [Claude Code setup docs](https://code.claude.com/docs/en/setup), recommended first. Windows: PowerShell `irm https://claude.ai/install.ps1 \| iex`, CMD `curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd`, `winget install Anthropic.ClaudeCode`; macOS adds `brew install --cask claude-code`; all add `npm install -g @anthropic-ai/claude-code` |
 | `error` | why it was not found, or why an explicit setting was rejected |
+| `verified` | *v0.6.2.* the file answered `--version` with a Claude Code version line (exit 0, a semantic version and the word "claude") |
+| `version` | *v0.6.2.* the version from that line, e.g. `2.1.319` |
+| `probe_output` | *v0.6.2.* what the probe printed, at most 200 characters |
+| `candidates` | *v0.6.2.* up to 5 probed files in lookup order: `{ "path", "on_path", "verified", "result" }`. `result` is `verified: <line>` or the reason it failed (`exit status 1`, `timed out after 5s`, `no Claude Code version line in its --version output`, …). Also filled when nothing verified |
+| `cleared` | *v0.6.2.* the last saved `claude_path` cwm cleared because it no longer verified (one line, when there is one) |
 
 ### `GET /api/debug`
 
@@ -316,6 +341,58 @@ Request: `{ "name": "work" }`
 | account does not exist yet | `409` |
 
 Responses: `200` launch result, `400`, `409`, `424` (+ install `command`, v0.6.1), `500` (config error or launch failure + `command`), `501` (+ `command`).
+
+### `POST /api/accounts/add`
+
+*v0.6.2.* Creates an account and starts its login, the dashboard's **Add account** on the Accounts tab.
+
+Request: `{ "name": "work" }`
+
+Checks run in this order:
+
+| Rule | Failure |
+|---|---|
+| `name` is not empty, at most 32 characters, contains no `/` or `\` | `400` |
+| not a cwm command name or a `cwm account` action (`add`, `list`, `use`, `remove`, `rm`, `login`) | `400` |
+| matches `^[a-z0-9][a-z0-9_-]*$` and is not all digits | `400` |
+| no account with that name yet | `409` (the message names `cwm account login <name>`) |
+| the workspace is initialised | `409` |
+| Claude Code can be found and verifies | `424` + install `command`; **nothing is created** |
+
+Then the account is created (private folder `accounts/<name>/`, entry in `config.toml`; the first account becomes the default), its login state is set to `in_progress`, and a terminal opens running `cwm account login <name>`.
+
+```json
+{ "launched": true, "command": "cwm account login work", "account": "work", "login_status": "in_progress" }
+```
+
+plus `claudePath` / `pathHint` when claude is off `PATH`. When no terminal can be opened: **`501`** `{"error":"no terminal found","command":"cwm account login work"}`, the exact command to paste; the account exists with `login_status: "never"` and running the command moves it on. Another launch failure: `500` + `command`, state `failed`.
+
+### `POST /api/accounts/login`
+
+*v0.6.2.* Re-runs the login of an existing account in a fresh terminal: after a failure, a closed window, or to change the login behind the name.
+
+Request: `{ "name": "work" }`. Responses: `200` (same body as add), `404` unknown account, `409` a login for it is still running (its `cwm` process is alive), `424`, `500`, `501` (+ `command`).
+
+### `POST /api/accounts/set-default`
+
+*v0.6.2.* Request: `{ "name": "work" }`. Response `{ "default": "work" }`. `404` unknown account.
+
+### `POST /api/accounts/remove`
+
+*v0.6.2.* The same code as `cwm account remove [--delete-dir]`.
+
+Request: `{ "name": "lab", "also_delete_config_dir": false }`
+
+1. The account folder is backed up to `backups/<timestamp>-account-<name>/`; a failed backup aborts with nothing removed.
+2. The account leaves `config.toml`. When it was the default, the first remaining account becomes the default.
+3. With `also_delete_config_dir: true`, `accounts/<name>/` and `launch/<name>/` are deleted (only folders inside `~/.cwm/accounts`; an imported folder elsewhere is kept).
+4. Its login-state file is removed.
+
+```json
+{ "removed": "lab", "backup": "/home/<you>/.cwm/backups/20261119T080000Z-account-lab", "deleted_config_dir": false, "default": "main" }
+```
+
+`404` unknown account, `409` it is the **last** account (or its login is still running): nothing is touched.
 
 ### `POST /api/sessions/resume`
 
@@ -384,11 +461,11 @@ data: {"changed":["sessions"],"snapshot":{…}}
 **Snapshot** is cheap by design: one config read and one projects-directory scan, with no network or git. It is cached server-wide.
 
 ```json
-{ "initialized": true, "accounts": ["main", "work"], "projects": 3, "sessions": 57,
-  "newestSession": "2026-11-18T08:59:12Z" }
+{ "initialized": true, "accounts": ["main", "work"], "logins": ["main=done", "work=in_progress"],
+  "projects": 3, "sessions": 57, "newestSession": "2026-11-18T08:59:12Z" }
 ```
 
-`changed` lists the sections that differ, in this order: `initialized`, `accounts`, `projects`, `sessions`. `newestSession` is omitted when there are none. Streams end when the client disconnects, the agent shuts down, or the token is rotated.
+`logins` (*v0.6.2*) is `name=login_status` per account, so a login finishing in its terminal reaches every open dashboard as an `accounts` change. `changed` lists the sections that differ, in this order: `initialized`, `accounts`, `projects`, `sessions`. `newestSession` is omitted when there are none. Streams end when the client disconnects, the agent shuts down, or the token is rotated.
 
 ## curl examples
 

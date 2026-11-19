@@ -86,6 +86,17 @@ An index of every architectural decision, one line each. The full text, with rea
 | D38 | CLI conveniences: `--version`/`-v`; single-dash long flags (not for claude passthrough); new reserved names | PLAN |
 | D39 | CI covers what v0.6 ships: `feat/**` pushes, darwin/windows vet, legacy kit, shellcheck, installer harness, PS 5.1 parse; Pages workflow | PLAN |
 
+## v0.6.2 — accounts tab, verified claude, quiet fresh installs (2026-11-19)
+
+| # | Decision | Src |
+|---|---|---|
+| D54 | A claude counts because of what it does: `--version` must exit 0 with a Claude Code version line (semver + "claude"); every PATH hit is a candidate; no folder is trusted or distrusted; a saved `claude_path` that fails is cleared with a note | PLAN |
+| D55 | Login state (`never / in_progress / done / failed`) is written by the `cwm` process running the login; the agent adds dead-pid, 90 s and 15 min transitions and streams them | PLAN |
+| D56 | Accounts API = the CLI's semantics: skeleton first, login in a terminal (501 → command), backup-first remove, never the last account, default promoted | PLAN |
+| D57 | Accounts tab (6th, key `6`), cards with status pills, retry inline, first-account banner, remove dialog; v0.7 rules unchanged | PLAN |
+| D58 | A fresh install shows no noise: legacy-kit checks only when used, `config-dir` unix-only, duplicate-PATH note (count only, PATH never rewritten), `/api/devices` not_configured is 200 | PLAN |
+| D59 | The installer banner is data (`scripts/banner.txt`); install.ps1 builds backtick/apostrophe from code points; CI compares it byte for byte under PowerShell 5.1 (`-File` and `irm \| iex`) and sh = pwsh | PLAN |
+
 ## v0.7 — cyber UI + brand (2026-11-18)
 
 | # | Decision | Src |

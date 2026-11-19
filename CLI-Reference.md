@@ -153,19 +153,23 @@ clones under the repos root only. JSON: an array of
 
 ```text
 cwm account add <name>
+cwm account login <name>
 cwm account list [--json]
 cwm account use <name>
-cwm account remove <name> [--yes]      (alias: rm)
+cwm account remove <name> [--delete-dir] [--yes]      (alias: rm)
 ```
 
 | Subcommand | What it does |
 |---|---|
 | `add` | Creates `accounts/<name>/`, runs `claude auth login` into it, registers it (first account becomes default) |
 | `list` | Name, email, plan, default, last login. JSON: array of `{"name","email","plan","default","last_login"}`, identity fields only |
+| `login` | *v0.6.2.* Runs `claude auth login` again for an existing account and refreshes its identity |
 | `use` | Sets the default account |
-| `remove` | Backs the account folder up to `backups/`, then unregisters it. Asks first; `--yes` is required when not interactive. The folder itself stays on disk. |
+| `remove` | Backs the account folder up to `backups/`, then unregisters it. Asks first; `--yes` is required when not interactive. The folder stays on disk unless `--delete-dir` (*v0.6.2*) is given. The last account is refused; removing the default promotes the first remaining account (*v0.6.2*). |
 
-Names: `[a-z0-9][a-z0-9_-]{0,31}`, not all digits. See [Accounts](Accounts).
+`add` and `login` record the login state the dashboard shows in
+`~/.cwm/state/account-login/<name>.json`. Names: `[a-z0-9][a-z0-9_-]{0,31}`,
+not all digits, not a cwm command or `cwm account` action. See [Accounts](Accounts).
 
 ## MCP
 

@@ -31,11 +31,69 @@ as the config folder, and registers the account in `~/.cwm/config.toml`. The
 first account you add becomes the default.
 
 Names: lowercase letters, digits, `-` and `_`, up to 32 characters, starting
-with a letter or digit, and not all digits. (The dashboard's form is slightly
-stricter: no `_`.) Names like `main`, `work` or `personal` work well.
+with a letter or digit, and not all digits. Names that are cwm commands
+(`doctor`, `list`, `debug`, …) or `cwm account` actions (`add`, `login`,
+`use`, `remove`, `rm`) are refused (*v0.6.2*). Names like `main`, `work` or
+`personal` work well.
 
-In the dashboard, the setup wizard's **Add account** step does the same thing in
-a terminal window ([First-Time Setup](First-Time-Setup)).
+In the dashboard, the **Accounts** tab (below) and the setup wizard's **Add
+account** step do the same thing in a terminal window
+([First-Time Setup](First-Time-Setup)).
+
+## Log in again
+
+```sh
+cwm account login work
+```
+
+*v0.6.2.* Runs `claude auth login` again for an existing account, into its own
+folder (recreated if it was deleted), and refreshes the e-mail and plan in
+`config.toml`. Use it when a login failed or its window was closed, when the
+login expired, or to put a different Claude login behind the same name.
+`cwm account add` on a name that already exists points you here.
+
+## The Accounts tab
+
+*v0.6.2.* The dashboard's sixth tab (shortcut `6`) manages accounts without a
+terminal of your own.
+
+- **One card per account**: name, a **default** tag, a status pill, the
+  recorded e-mail and plan, the last login (when its credentials last changed)
+  and the last use (when cwm last assembled its launch folder). On a phone the
+  cards stack.
+- **Add account**: type a name and press **Add account**. cwm checks the name
+  (same rules as the CLI), creates the account right away, with status *no
+  login yet*, and opens a terminal window running `cwm account login <name>`.
+  Finish the Claude login there; the card follows it. If no terminal window can
+  be opened on this machine (a headless server, no terminal emulator), the page
+  shows the exact command to paste into a terminal yourself, with a **Copy**
+  button. If Claude Code itself is missing, nothing is created and the page
+  shows the install command instead.
+- **Log in again / Retry login** reopens the login window for that account.
+- **Make default** switches the default account (`cwm account use`).
+- **Remove** asks first, in a dialog with an *also delete its config dir*
+  checkbox (see [Remove an account](#remove-an-account)).
+- When the **default account has no recorded login**, a banner at the top of
+  the tab says so, with **Add your first account** (no accounts yet) or **Log
+  in "<name>"**, and the tab label gets a small amber dot.
+
+## Login states
+
+Each account shows one of four states. The `cwm` process that runs the login
+reports them itself, so they are right even though the login happens in a
+separate window. The dashboard agent adds what only it can see: a closed
+window, or a timeout.
+
+| State | Pill | Means | What to do |
+|---|---|---|---|
+| `never` | *no login yet* | The account exists but has never logged in on this machine | **Log in** |
+| `in_progress` | *login in progress* | A login window is open (the tab checks every 2 s) | Finish the login in that window |
+| `done` | *logged in* | The login finished and cwm recorded the account's e-mail | Nothing |
+| `failed` | *login failed* | `claude auth login` failed, its window was closed before it finished, the terminal never started it (90 s), or nobody finished it within 15 minutes. The card shows the reason | **Retry login** |
+
+The state lives in `~/.cwm/state/account-login/<name>.json` (private to your
+user, never synced). An account that logged in with an older cwm counts as
+`done` when its login is recorded in `config.toml`.
 
 ## List accounts
 
@@ -79,14 +137,33 @@ cwm --account work myproject       # same, short form
 ## Remove an account
 
 ```sh
-cwm account remove work            # asks for confirmation
-cwm account remove work --yes      # no prompt (required when not in a terminal)
+cwm account remove work                  # asks for confirmation
+cwm account remove work --yes            # no prompt (required when not in a terminal)
+cwm account remove work --delete-dir     # also delete its folders after the backup
 ```
 
-cwm first copies the account folder to `~/.cwm/backups/<timestamp>-account-work/`,
-then removes the account from `config.toml`. The account folder itself stays
-on disk. Delete `~/.cwm/accounts/work/` (and the backup) yourself if you want
-the login gone from this machine. Add `--dry-run` to see the plan first.
+The command line and the dashboard's **Remove** button do exactly the same
+thing:
+
+1. **Back up first.** The account folder is copied to
+   `~/.cwm/backups/<timestamp>-account-work/`. If the backup fails, nothing is
+   removed.
+2. Remove the account from `config.toml`.
+3. With `--delete-dir` (the dashboard's *also delete its config dir* box),
+   delete `~/.cwm/accounts/work/` and `~/.cwm/launch/work/`. Without it, the
+   folder stays on disk, as before v0.6.2. An account folder that lives
+   outside `~/.cwm/accounts` (an imported one) is never deleted.
+
+Two rules (*v0.6.2*):
+
+- **The last account can't be removed.** cwm needs one account to launch
+  Claude Code. Add another account first.
+- **Removing the default account makes the first remaining account the
+  default**, and cwm says which. Before v0.6.2 the default was left empty, and
+  every launch then failed with "no default account".
+
+Add `--dry-run` to see the plan first. Delete the backup yourself if you want
+the login completely gone from this machine.
 
 ## Import an existing setup
 

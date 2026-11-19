@@ -36,6 +36,19 @@ cross-OS resume, the session browser and the dashboard.
 Nothing. Sessions belong to the workspace, not to an account. Every account sees
 the same history. See [Accounts](Accounts).
 
+**Can I manage accounts from the dashboard?**
+Yes, since v0.6.2: the **Accounts** tab adds accounts, shows whether each one is
+logged in, retries a failed login, switches the default and removes accounts
+(always with a backup first). The login itself still happens in a terminal
+window, because `claude auth login` is interactive. See
+[Accounts](Accounts#the-accounts-tab).
+
+**Why did cwm clear my `claude_path`?**
+Because the file it pointed at no longer answered `claude --version` like Claude
+Code. cwm checks every claude it might use by running it, and drops a saved
+path that fails. `cwm doctor` shows what was cleared and why. See
+[Troubleshooting](Troubleshooting#a-stale-or-wrong-claude-binary).
+
 **Do my credentials sync to my other devices?**
 Never. Account folders live outside the synced folder. Log in once per device
 for each account you use there.
