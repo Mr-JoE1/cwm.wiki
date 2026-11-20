@@ -20,25 +20,85 @@ again, or open `/login` and paste the key from `~/.cwm/server.toml`.
 With autostart, the dashboard opens by itself at every login
 ([Auto-Start & Service](Auto-Start-and-Service)).
 
-## The tabs
+## The frame
+
+*Since v0.7.2* the dashboard borrows its layout from the terminal: a tmux
+window list on top, shell paths as page titles, and a statusline at the
+bottom.
 
 <p align="center">
-  <img alt="Sessions tab, dark theme" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-sessions-dark.png" width="100%">
+  <img alt="Sessions tab, dark theme: the tmux-style tab bar, the ~/cwm/sessions title, sessions grouped by day and the statusline at the bottom" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-sessions-dark-1440.png" width="100%">
 </p>
+
+- **Tab bar:** `[cwm] 1:sessions 2:projects 3:devices 4:handoff 5:health
+  6:accounts 7:stats`. The active tab is marked with a `*`. Press the number
+  keys `1`–`7` to switch, or the `←` `→` arrow keys while a tab has focus. On a
+  narrow window the bar scrolls sideways and keeps the active tab in view. The
+  `❯ ctrl k` button at the right opens the [command palette](#command-palette).
+- **Badges** appear only when something needs you: on **health**, the number
+  of warnings and failures; on **accounts**, a `!` when there is no account yet
+  or the default account has no login.
+- **Page titles** are shell paths: `~/cwm/sessions`, `~/cwm/health`, and so on.
+- **Connection pill** (top right): `live 2s ago` while updates arrive,
+  `connecting…` on load, and `offline – retry` when the agent stops answering.
+  Click it to retry. While offline a banner says *"cwm is not reachable. The
+  agent may have stopped; start it with `cwm dashboard`."* with a **retry**
+  button.
+- **Theme and motion:** a three-way control labelled **auto / dark / light**
+  (auto follows the system) and a labelled **motion** toggle for the animated
+  background. Next to them, **refresh**.
+- **Statusline** (bottom, always visible): on the left the version segment
+  (`[cwm v0.7.2]`, or `dev build <commit>` for a build without release
+  information; click it to open [About](#about-cwm)), the OS and architecture
+  (`linux/amd64`), the agent uptime (`agent up 3h12m`) and the listen address
+  (`127.0.0.1:47800, localhost only`; it warns with *reachable from the
+  network* when the agent is bound elsewhere). On the right: **copy debug
+  logs**, **? keys** and **by maher** (also opens About). Less important
+  segments hide on narrow windows.
+
+## The tabs
 
 | # | Tab | Shows | CLI equivalent |
 |---|---|---|---|
-| 1 | **Sessions** | Every session in the workspace from every device and account, newest first: project, first prompt, message count, git branch, last change. Filter by project or prompt. Each row has a **Resume** button. | `cwm sessions` |
-| 2 | **Projects** | The workspace's session folders with session counts and last activity. | `cwm list` |
-| 3 | **Devices** | Paired devices: connected or not, address, data in and out, sync completion. Has a **Pair device** form. | `cwm devices`, `cwm pair` |
-| 4 | **WIP** | Local repos with uncommitted changes: what to commit or push before you switch devices. | `cwm wip dirty` |
-| 5 | **Health** | The `cwm doctor` checks as ok / warn / fail pills (local checks only, no SSH probe), plus **Copy debug logs** and **Report a bug**. | `cwm doctor`, `cwm debug` |
-| 6 | **Accounts** | *v0.6.2.* One card per Claude account with its login state (*no login yet*, *login in progress*, *logged in*, *login failed*) and **Log in again / Retry login**, **Make default**, **Remove** (backup first). An **Add account** form, and a banner when the default account has no login yet. See [Accounts → The Accounts tab](Accounts#the-accounts-tab). | `cwm account add/login/use/remove` |
-| 7 | **Stats** | *v0.7.1.* Your activity from the local transcripts: KPI cards, a 53-week heatmap, top projects, models and accounts, token kinds and a 30-day trend. See [The Stats tab](#the-stats-tab) below and [Statistics](Statistics). | `cwm stats` |
+| 1 | **sessions** | Every session in the workspace from every device and account, newest first: first prompt, project, git branch, message count, id, last change. *Since v0.7.2* grouped by day (*today*, *yesterday*, *this week*, then the date). Filter by project or prompt (`/`). Each row has a **resume** button; Enter on a focused row resumes it too. | `cwm sessions` |
+| 2 | **projects** | The workspace's session folders with session counts and last activity. | `cwm list` |
+| 3 | **devices** | Paired devices with their state (*online*, *syncing N%*, *offline*), address and data in and out, plus a **pair a device** form. When Syncthing is not set up, a three-step setup card instead. See [Device Sync](Device-Sync#the-devices-tab). | `cwm devices`, `cwm pair` |
+| 4 | **handoff** | *Renamed from WIP in v0.7.2.* "Work you left on another machine that is not pushed yet. Open it here to continue." Local clones with uncommitted changes: repo, number of changed files, last commit. | `cwm wip dirty` |
+| 5 | **health** | The `cwm doctor` checks as a boot log, problems first, each with a plain explanation and the command that fixes it (local checks only, no SSH probe), plus **copy debug logs** and **report a bug**. See [Troubleshooting](Troubleshooting#the-health-tab). | `cwm doctor`, `cwm debug` |
+| 6 | **accounts** | *v0.6.2.* A grid of account cards with their login state, a ⋯ menu (**log in again**, **make default**, **remove**) and a dashed **+ add account** card. See [Accounts → The Accounts tab](Accounts#the-accounts-tab). | `cwm account add/login/use/remove` |
+| 7 | **stats** | *v0.7.1.* Your activity from the local transcripts: KPI cards, a 12-month heatmap, top projects, models and accounts, token kinds and a 30-day trend. See [The Stats tab](#the-stats-tab) below and [Statistics](Statistics). | `cwm stats` |
+
+Old `#wip` links and bookmarks open the **handoff** tab. The API (`/api/wip`)
+and the CLI (`cwm wip`) keep their names.
 
 | Projects (light theme) | Health (light theme) |
 |---|---|
-| <img alt="Projects tab, light theme" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-projects-light.png"> | <img alt="Health tab, light theme" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-health-light.png"> |
+| <img alt="Projects tab, light theme: session folders with session counts, bars and last activity" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-projects-light-1440.png"> | <img alt="Health tab, light theme: a boot log with the summary bar, problems first and passing checks collapsed" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-health-light-1440.png"> |
+
+| Handoff (dark theme) | Devices (dark theme) |
+|---|---|
+| <img alt="Handoff tab, dark theme: local clones with uncommitted changes and their last commit" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-handoff-dark-1440.png"> | <img alt="Devices tab, dark theme" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-devices-dark-1440.png"> |
+
+### Sessions
+
+The table reads *prompt · project · branch · msgs · id · when · resume*.
+Sessions from today and yesterday show the clock time, older ones a relative
+time. **resume** appears when you hover or focus a row (always on touch
+screens). Rows are keyboard stops: `↑` `↓` move between them and Enter
+resumes. A filter with no hits says *no sessions match "foo"* with a **clear
+filter** button.
+
+### Accounts
+
+<p align="center">
+  <img alt="Accounts tab, dark theme: account cards in a grid, the default card with an accent border and tag, and the dashed add account card" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-accounts-dark-1440.png" width="100%">
+</p>
+
+One card per account, the default one marked with a **default** tag and an
+accent border. Every card has a ⋯ menu with **log in again**, **make default**
+and **remove**. **Remove** opens a dialog that explains the backup and asks you
+to type the account name before **remove account** is enabled. Details:
+[Accounts → The Accounts tab](Accounts#the-accounts-tab).
 
 ### The Stats tab
 
@@ -47,21 +107,25 @@ transcripts already in the workspace, the same numbers as `cwm stats`. What
 counts and how is explained in [Statistics](Statistics).
 
 <p align="center">
-  <img alt="Stats tab, dark theme: KPI cards, activity heatmap, top projects and models" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-stats-dark.png" width="100%">
+  <img alt="Stats tab, dark theme: KPI cards with the ≈ cost estimate, the activity heatmap for the last 12 months, top projects and models, billed and cache token bars" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-stats-dark-1440.png" width="100%">
 </p>
 
 - **Range:** **7d / 30d / 90d / 1y / all** at the top right. The tab remembers
-  your choice. The range applies to the cards and breakdowns; the heatmap
-  always shows the last 53 weeks and the trend the last 30 days.
+  your choice. The range applies to the cards and breakdowns only; the heatmap
+  always shows the last 12 months and the trend the last 30 days. On a phone
+  the range control gets its own row.
 - **KPI cards:** sessions, messages (with the prompts · replies split), total
   tokens (shown compact, like `1.2M`; hover for the exact number), active days,
-  current streak (with the longest one), and **Est. cost**, labelled *"est.,
-  list prices — your plan may be flat-rate"*. Hover the cost to see the
+  current streak (with the longest one), and **est. cost**, labelled *"est.,
+  list prices — your plan may be flat-rate"*. *Since v0.7.2* the cost reads
+  `≈ $3.61` in plain strong text, never a status colour. Hover it to see the
   price-list date and any unpriced models.
-- **Activity heatmap:** 53 weeks, one column per week, GitHub-style. Weeks start
+- **Activity heatmap:** titled *activity, last 12 months* and independent of
+  the range (*since v0.7.2*). One column per week, GitHub-style; the cells
+  size themselves to fill the card. Weeks start
   on Monday, or on Sunday where your browser's locale does. Month labels run
-  along the top, Mon / Wed / Fri down the left. The **Sessions / Messages /
-  Tokens** toggle picks what the colour shows (remembered too); the five shades
+  along the top, Mon / Wed / Fri down the left. The **sessions / messages /
+  tokens** toggle picks what the colour shows (remembered too); the five shades
   go from *no activity* to the busiest quarter of your active days. Hover or
   focus a day for a tooltip such as *"1,234 tokens on Tue, 18 Nov 2026"*. The
   heatmap opens on today; on a phone it scrolls sideways inside its card.
@@ -69,10 +133,11 @@ counts and how is explained in [Statistics](Statistics).
   move by day, `←` `→` by week, and `Home` / `End` jump to the first and last
   day. Every day is a button with the same text as its tooltip for screen
   readers.
-- **Breakdowns:** **Top projects** and **Top models** as bars (models with
-  their share of the estimate), **Token kinds** as one stacked bar with a
-  legend (input, output, cache write, cache read), **Tokens, last 30 days** as
-  a small trend chart, and **Accounts** when there is more than one to show
+- **Breakdowns:** **top projects** and **top models** as solid bars (models with
+  their `≈` share of the estimate), **token kinds** as two bars (*since
+  v0.7.2*): **billed** (input + output) and **cache** (write + read), each with
+  its split and share of the total, **tokens, last 30 days** as
+  a small trend chart, and **accounts** when there is more than one to show
   (including *unattributed*).
 - **Empty state:** with no activity at all the tab says *"No sessions yet —
   start one and your activity appears here."* With activity outside the chosen
@@ -84,11 +149,11 @@ within about a minute (the agent rescans at most every 60 seconds).
 
 | Stats (light theme) |
 |---|
-| <img alt="Stats tab, light theme" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-stats-light.png"> |
+| <img alt="Stats tab, light theme: KPI cards, the 12-month activity heatmap and the breakdown cards" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-stats-light-1440.png"> |
 
 ### Resume from the browser
 
-**Resume** opens a terminal window running
+**resume** opens a terminal window running
 `cwm open <project> new --resume <session-id>`, which is exactly what
 `cwm sessions --pick N` runs. If the repo isn't on this machine it is cloned
 first. The project must be in the workspace's repo list, and the session must
@@ -104,10 +169,56 @@ command that puts its folder on `PATH`, also with **Copy**. A window whose
 command fails now stays open with the error until you press Enter. Details:
 [Troubleshooting](Troubleshooting#claude-code-not-found).
 
+### Command palette
+
+*Since v0.7.2.* Press `Ctrl-K` (`Cmd-K` on a Mac), or the `❯ ctrl k` button at
+the end of the tab bar, for a shell prompt: `cwm ❯`. Type a few letters; the
+matches are fuzzy and each one is labelled with its kind:
+
+- **section:** jump to any of the seven tabs;
+- **action:** theme auto / dark / light, motion on/off, refresh, copy debug
+  logs, filter sessions, keyboard shortcuts, about cwm (each with its shortcut
+  key, where it has one);
+- **session:** *resume &lt;project&gt;* with the session's first prompt, which
+  resumes it like the **resume** button.
+
+`↑` `↓` move, Enter runs the highlighted entry, Esc closes, and focus goes back
+to where it was.
+
+<p align="center">
+  <img alt="Command palette, dark theme: the cwm ❯ prompt above matching sections, actions and sessions to resume" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-sessions-palette-dark-1440.png" width="100%">
+</p>
+
+### About cwm
+
+*Since v0.7.2.* A neofetch-style window, not a tab. Open it from the version
+segment of the statusline, **by maher**, the **About cwm** button in the `?`
+dialog, the palette, or the ⋯ / **more** menus on small screens.
+
+<p align="center">
+  <img alt="About cwm, dark theme: the hex mark next to maher@cwm with version, commit, runtime, agent, workspace, author, github and license lines, nine theme swatches, the action buttons and the release timeline" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-sessions-about-dark-1440.png" width="100%">
+</p>
+
+- **The facts:** version (with its *beta* tag), commit and build time,
+  runtime (Go version, OS/architecture), agent (pid, listen address,
+  uptime), workspace (path with `~` for your home folder, number of repos,
+  devices or *sync not set up*, accounts), author (Maher), GitHub and license.
+- **Nine swatches** with the current theme's colours.
+- **copy version info** copies a one-line summary plus the full details as
+  JSON, handy for a bug report. **release notes** and **report a bug** open
+  GitHub in a new tab.
+- **check for updates** is manual. Only when you press it does the cwm agent
+  (never the browser) ask GitHub for the latest release, with a 5-second
+  timeout, and the answer appears inline: *vX is available*, or *You have the
+  latest release*. Nothing is checked automatically.
+- **releases:** a `git log --graph`-style timeline, with this build tagged
+  *HEAD → this build* and the next planned release tagged *next*.
+
 ### Copy debug logs
 
-*v0.6.1.* When something goes wrong, press **Copy debug logs**: on the Health
-tab, the bug icon in the header, or in the footer (shortcut `d`). The
+*v0.6.1.* When something goes wrong, press **copy debug logs**: on the Health
+tab, in the statusline, in the command palette, in the ⋯ or **more** menu on
+small screens, or with the shortcut `d`. The
 dashboard collects one redacted report (versions, agent and service state,
 where it finds `claude`, config keys, workspace and account names with counts,
 Syncthing, health checks, recent logs and API errors), copies it to the
@@ -124,27 +235,34 @@ The same report comes from `cwm debug --copy` in a terminal
 
 ### Pair from the browser
 
-The **Pair device** form on the Devices tab runs the same pairing code as
+The **pair a device** form on the Devices tab runs the same pairing code as
 `cwm pair <device-id> [name]`. See [Device Sync](Device-Sync).
 
 ## Look and feel
 
-- **Themes:** a dark "cyber" theme (default) and a light theme. The header
-  switch cycles **system → dark → light**, remembers your choice, and doesn't
-  flash on load. Both themes meet WCAG AA contrast for text.
+- **Themes:** a dark "phosphor terminal" theme (default) and a light
+  "green-bar printout" theme. Pick **auto** (follow the system), **dark** or
+  **light** in the header, or cycle them with `t`. The choice is remembered
+  and doesn't flash on load. Both themes meet WCAG AA contrast for text, and
+  *since v0.7.2* a script checks every colour pair in CI.
 - **Animated background:** a subtle particle network behind the content. It
   runs at no more than 30 fps, pauses when the tab is hidden, freezes after
   30 seconds without input, and shows a still frame if your system asks for
-  reduced motion. The ✦ button (or `b`) turns it off.
+  reduced motion. The **motion** toggle (or `b`) turns it off; with reduced
+  motion the dashboard plays no animations at all.
 - **Toasts** report the result of every action. A "no terminal" toast stays
   until you close it and carries the command to copy; so do the Claude Code
   install and `PATH` toasts (v0.6.1).
-- **Phone layout:** on narrow screens (down to 360 px), tables turn into cards
-  with full-width buttons.
+- **Phone layout:** on narrow screens tables turn into cards with one meta
+  line. *Since v0.7.2*, under 720 px a bottom bar replaces the tab bar:
+  **sessions, projects, health, accounts, more**. **more** opens a sheet with
+  the other sections (devices, handoff, stats), the theme and motion
+  controls, **about cwm** and **copy debug logs**. Under 520 px the header
+  shrinks to the logo, the connection dot, refresh and a ⋯ menu.
 
-<p align="center">
-  <img alt="Sessions tab on a phone: each session as a card" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-sessions-mobile-dark.png" width="260">
-</p>
+| Phone | The more sheet |
+|---|---|
+| <img alt="Sessions tab on a phone, dark theme: sessions as cards above the bottom bar with sessions, projects, health, accounts and more" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-sessions-dark-390.png" width="260"> | <img alt="The more sheet on a phone, dark theme: devices, handoff and stats, the theme control, motion, about cwm and copy debug logs" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-sessions-more-dark-390.png" width="260"> |
 
 ## Live updates
 
@@ -153,31 +271,34 @@ stream (`/api/events`), so new sessions, accounts and projects show up within
 seconds, and the Stats tab refreshes when the agent's numbers change
 (*v0.7.1*). If the stream isn't available, it refreshes every 15 seconds while the
 tab is visible. Refreshes skip identical data, so your scroll position, focus
-and filter survive.
+and filter survive. The [connection pill](#the-frame) shows which of these is
+happening and when data last arrived.
 
 ## Keyboard shortcuts
 
-Press `?` in the dashboard to see them.
+Press `?` (or **? keys** in the statusline) to see them.
 
 | Key | Action |
 |---|---|
-| `1` – `7` | Switch tab (Sessions, Projects, Devices, WIP, Health, Accounts, Stats) |
+| `1` – `7` | Switch tab (sessions, projects, devices, handoff, health, accounts, stats) |
+| `Ctrl` `K` | Command palette: jump to a section, run an action, resume a session (*v0.7.2*) |
+| `←` `→` `↑` `↓` | Move between days in the Stats heatmap (*v0.7.1*) |
 | `/` | Filter sessions |
 | `t` | Cycle theme (system → dark → light) |
-| `b` | Animated background on / off |
+| `b` | Motion (animated background) on / off |
 | `r` | Refresh the current tab |
 | `d` | Copy debug logs (v0.6.1) |
-| `?` | Show the shortcuts |
-| `Esc` | Close the dialog / leave the filter |
-| `←` `→` | Move between tabs when a tab has focus |
-| `←` `→` `↑` `↓`, `Home`, `End` | Move between days in the Stats heatmap (*v0.7.1*) |
+| `?` | This help |
+| `Esc` | Close / leave the filter |
 
-Shortcuts are ignored while you type in a field.
+Not listed in the dialog, but there too: `←` `→` move between tabs when a tab
+has focus; `↑` `↓` move between session rows and Enter resumes the focused
+one; in the heatmap `↑` `↓` move by day, `←` `→` by week and `Home` / `End`
+jump to the first and last day. Shortcuts are ignored while you type in a
+field or while a dialog is open.
 
-*v0.7.1:* the tab labels no longer show their digit next to the name, where
-it read like a count. Each tab's number now appears as a small key cap in its
-corner when you hover the tab, give it keyboard focus, or while the `?` help is
-open.
+*Since v0.7.2* every tab shows its number again, in the tmux form `1:sessions`,
+dimmed so it doesn't read like a count.
 
 ## Security in one paragraph
 
@@ -185,8 +306,10 @@ The dashboard listens on `127.0.0.1` only, needs the per-user key (cookie or
 `Authorization: Bearer`), checks a CSRF header on every action, rejects
 unexpected `Host` headers (DNS rebinding), validates every input against an
 allowlist, and never returns credentials. The page loads nothing from the
-internet; the only outside link is **Report a bug**, which opens GitHub in a
-new tab when you click it. Details: [Security Model](Security-Model) and
+internet. The only outside links (**report a bug**, **release notes**, the
+GitHub link in About) open GitHub in a new tab when you click them, and the
+only network call made for the dashboard is the manual **check for updates**
+in About, made by the agent, not the browser. Details: [Security Model](Security-Model) and
 [Privacy & Data](Privacy-and-Data).
 
 ---

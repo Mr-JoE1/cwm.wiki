@@ -92,7 +92,7 @@ the release's `checksums.txt`. Details, options and manual downloads:
 > See [Installation](Installation) for both.
 
 <p align="center">
-  <img alt="The cwm dashboard, Sessions tab (dark theme)" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-sessions-dark.png" width="100%">
+  <img alt="The cwm dashboard, sessions tab (dark theme): the tmux-style tab bar, sessions grouped by day with resume buttons, and the statusline" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-sessions-dark-1440.png" width="100%">
 </p>
 
 ## Version status

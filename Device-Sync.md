@@ -70,14 +70,60 @@ Then pair, in four steps:
 Data starts flowing once both sides have paired. Every step is idempotent, so
 running it again is always safe ("already paired — nothing to do").
 
-**From the dashboard:** the setup wizard's *Pair* step and the **Pair device**
-form on the Devices tab run the same code. They show this device's ID with a
-Copy button.
+**From the dashboard:** the setup wizard's *pair* step and the **pair a
+device** form on the Devices tab run the same code. See
+[The Devices tab](#the-devices-tab) below.
 
 **No Syncthing service?** `cwm pair --start` starts one detached
 `syncthing serve --no-browser` for the moment, if none is running. cwm never
 installs, supervises or autostarts Syncthing. Set it up as a service for
 everyday use.
+
+## The Devices tab
+
+The dashboard's third tab (shortcut `3`, `~/cwm/devices`) shows the same data
+as `cwm devices`.
+
+<p align="center">
+  <img alt="Devices tab, dark theme" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-devices-dark-1440.png" width="100%">
+</p>
+
+**Syncthing not set up yet.** *Since v0.7.2* the tab shows an onboarding card
+instead of an error: *"Keep this workspace in sync across your devices"*,
+with the note that sync is optional and goes peer to peer between your own
+devices, never through a server. Three numbered steps, each with a command
+and a **copy** button:
+
+1. **install Syncthing**: the package command for your system
+   (`sudo apt install syncthing`, `brew install syncthing` or
+   `winget install Syncthing.Syncthing`, picked from your browser's OS). Any
+   install works.
+2. **start sync for cwm**: `cwm pair --start`. It sets up the shared
+   workspace folder and prints this device's ID.
+3. **pair the other device**: `cwm pair <device-id>`. Run steps 1 and 2 on
+   the other device too, then pair each device with the other's ID.
+
+The raw error, if there is one, sits behind **details**. The **pair a device**
+form only appears once Syncthing answers, so there is no error text inside a
+device-ID field any more. Until then the wizard's *pair* step shows `—` for
+this device's ID, with a tooltip saying Syncthing is not running on this
+device.
+
+**Syncthing running.** The **pair a device** form shows **this device**'s ID
+in Syncthing's own grouping (`AAAAAAA-BBBBBBB-…`, groups of seven) with a
+**copy** button, a field for the **other device ID** and an optional
+**name**. Below it, one row per paired device:
+
+| Column | Shows |
+|---|---|
+| device | The name you gave it (or the first characters of its ID) |
+| state | *online*, *syncing N%* with a small progress bar, or *offline* |
+| id | The first seven characters; hover for the full, grouped ID |
+| address | Where Syncthing reaches it |
+| in / out | Data received and sent |
+
+With no peers yet the tab says *"No paired devices yet. Pair one with the form
+above, or run cwm pair on both devices."*
 
 ## Versioning and deletions
 
@@ -106,7 +152,7 @@ HX9B3CM  laptop            yes        192.168.1.21:22000        0 B        397.0
 
 With no peers yet it prints *(no paired devices yet — run cwm pair on both
 devices)*. `cwm devices --json` returns the same data, and the dashboard's
-**Devices** tab shows it live. `cwm doctor` reports whether the local Syncthing
+[Devices tab](#the-devices-tab) shows it live. `cwm doctor` reports whether the local Syncthing
 API is reachable.
 
 ## How cwm finds Syncthing

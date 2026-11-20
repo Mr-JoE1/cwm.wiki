@@ -3,7 +3,7 @@ shows a four-step **setup wizard** instead of the tabs. This page walks through
 it, and shows the same steps in a terminal.
 
 <p align="center">
-  <img alt="Setup wizard, step 1: initialize the workspace (dark theme)" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-wizard-dark.png" width="100%">
+  <img alt="Setup wizard, dark theme: the step rail on the left, the current step card with its command, and the setup log below it" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-wizard-dark-1440.png" width="100%">
 </p>
 
 ## When the wizard appears
@@ -88,7 +88,16 @@ the **other device's ID** (with or without dashes) plus an optional name.
 
 ## Step 4 · Done
 
-**Open dashboard** takes you to the tabs. Next, open a repo with
+<p align="center">
+  <img alt="Setup wizard done screen, dark theme: cwm is ready, the next steps with copyable commands, key hints and the open the dashboard button" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-wizard-done-dark-1440.png" width="100%">
+</p>
+
+*Since v0.7.2* the done screen lists what to do next (open a repo with
+`cwm open <name>`, resume a session, pair another device later with
+`cwm pair --start`) and the main keys: `1`–`7` to switch section, `Ctrl` `K`
+for the command palette, `/` to filter sessions, `?` for all shortcuts.
+
+**open the dashboard** takes you to the tabs. Next, open a repo with
 `cwm open <name>` or resume a session from the Sessions tab
 ([Sessions & Resume](Sessions-and-Resume)).
 

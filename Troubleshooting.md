@@ -13,7 +13,8 @@ cwm doctor --json       # machine-readable, for scripts and bug reports
 Each line starts with `ok:`, `warn:` or `FAIL:`, followed by a summary such as
 `doctor: 6 ok, 4 warn, 0 fail`. The exit code is `1` only when a check
 **fails**. Warnings are advice. The dashboard's **Health** tab shows the same
-checks (never with the SSH probe).
+checks (never with the SSH probe), explained in plain words: see
+[The Health tab](#the-health-tab).
 
 ### Normal warnings on a fresh install
 
@@ -32,13 +33,67 @@ warn: syncthing not reachable (optional per machine — cwm pair sets it up): �
 ```
 
 The dashboard behaves the same way: on a machine where Syncthing isn't set up
-yet, the **Devices** tab shows a setup card instead of an error, and nothing
+yet, the **Devices** tab shows a three-step setup card instead of an error
+([Device Sync → The Devices tab](Device-Sync#the-devices-tab)), and nothing
 lands in the debug bundle's *recent API errors*.
+
+## The Health tab
+
+*Since v0.7.2* the dashboard's Health tab (shortcut `5`, `~/cwm/health`) reads
+like a boot log. It runs the same checks as `cwm doctor`; the check ids and
+`/api/doctor` are unchanged.
+
+<p align="center">
+  <img alt="Health tab, dark theme: the summary bar, failing and warning checks first with a plain title, a one-line reason and a copyable fix command, passing checks collapsed" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-health-dark-1440.png" width="100%">
+</p>
+
+- **Summary first:** *N things to fix* (with *M of N checks passed*) when
+  something is wrong, or *all N checks passed*.
+- **Problems first:** failures, then warnings, then passing checks. Passing
+  checks are collapsed behind *N checks passed (show)*; when nothing is wrong
+  they are open.
+- **Each check** has a status column `[  OK  ]`, `[ WARN ]` or `[FAILED]`, a
+  plain title, a one-line reason why it matters, the command that fixes it
+  with a **copy** button (copy → copied), and the raw `cwm doctor` text behind
+  **details**.
+- The **health** tab badge shows the number of warnings and failures; there is
+  no badge when everything passes.
+- **copy debug logs** and **report a bug** sit at the top of the tab.
+
+### Plain titles and fix commands
+
+What the Health tab says for each check that is not ok. When the check's own
+text names a fix (for example *install Claude Code: …*, or a `` fix: `…` ``
+hint), the dashboard shows that command instead of the one below; a hook that
+isn't executable gets `chmod +x <hook>`. An empty fix cell means the command
+comes from the check's own text, or there is none.
+
+| Check id | Title | Why | Fix command |
+|---|---|---|---|
+| `home` | cwm home cannot be found | cwm cannot read or create its home folder. | `cwm init` |
+| `workspace` | the workspace folder is missing | Sessions and memory live there; nothing can be resumed without it. | `cwm init` |
+| `hook-wired` | a session hook is broken | Claude Code runs it when a session starts or ends; it fails until it is fixed. | `cwm init` |
+| `claude` | claude not found | Claude Code is not on PATH or in the usual install folders. | (the install command from the check) |
+| `claude-binary` | claude is not on your PATH | cwm finds it, but your own terminals and IDEs will not. | (the PATH command from the check) |
+| `config-dir` | your shell does not point claude at the workspace | CLAUDE_CONFIG_DIR is not exported, so a plain `claude` uses its own folder instead of the synced one. | `cwm init` |
+| `settings` | session hooks are not wired | The workspace settings.json has no SessionStart hook, so the repo list and handoff are not recorded. | `cwm init` |
+| `hook-scripts` | bash-kit hooks are wired but missing | settings.json calls hook scripts that are not there. | `cwm init` |
+| `repos-tsv` | the repo list needs attention | cwm clones repos on other devices from repos.tsv. | `cwm open <name>` when it is not readable |
+| `session-folders` | some sessions were started outside cwm | Plain `claude` created these folders; they do not follow you to your other devices. | `cwm sessions` |
+| `stignore` | the sync ignore file is missing | Without .stignore, Syncthing would copy caches and machine-only files. | `cwm init` |
+| `syncthing` | sync is not set up | Optional. Syncthing keeps the workspace the same on all your devices. | `cwm pair --start` |
+| `ssh` | GitHub SSH login failed | Private repos cannot be cloned until your SSH key works. | `ssh -T git@github.com` |
+
+A check without a plain title (for example `hooks-executable`) shows the
+first part of its `cwm doctor` text as the title. Passing checks get a short
+label instead, such as *workspace folder*, *Claude Code installed*, *claude
+on PATH*, *Syncthing reachable* or *handoff log*.
 
 ## The checks, one by one
 
 | # | Name (`--json`) | What it checks | If it isn't `ok` |
 |---|---|---|---|
+| 0 | `home` | cwm can resolve its home folder (`~/.cwm`) | Only appears on a problem. **FAIL.** Run `cwm init`. |
 | 1 | `workspace` | `~/.cwm/workspace` exists | **FAIL.** Run `cwm init`, or on a new device, pair Syncthing so the folder is restored. |
 | 2 | `settings` | If `workspace/settings.json` exists, it wires hooks (`"hooks"` and `"SessionStart"` keys) | `ok` when the file doesn't exist (*v0.6.2*: the Go binary writes `settings.json` into each launch folder instead). Warn when it exists without the hook keys. |
 | 3 | `hook-wired` | Every hook command named in that `settings.json` exists and is executable | Only appears on a problem. **FAIL** if a wired hook is missing (re-run `cwm init` or the bash-kit bootstrap); warn if it isn't executable (`chmod +x`). |
@@ -52,7 +107,7 @@ lands in the debug bundle's *recent API errors*.
 | 9a | `path-duplicates` | *v0.6.2.* Your `PATH` lists some folders more than once | Always `ok` (informational), with the count only. See [Duplicate PATH entries](#duplicate-path-entries). |
 | 10 | `repos-tsv` | `workspace/repos.tsv` is readable and every line is `name<TAB>url` | `ok` when it doesn't exist and `projects/` has no session folders yet: the first launch creates both (*v0.7.1*). Warn if it is missing next to existing session folders or unreadable (open a repo through cwm once), or if lines are malformed (fix or delete them). |
 | 11 | `session-folders` | No dash-prefixed (path-named) session folders in `projects/` | Warn, with the folder names. These came from plain `claude` launches and won't resume on another OS. Launch through `cwm open` from now on. |
-| 12 | `wip-log` | Shows the last 3 lines of `~/.cwm/logs/wip.log` | Always `ok`. Read the lines for failed WIP pushes. |
+| 12 | `wip-log` | Shows the last 3 lines of `~/.cwm/logs/wip.log` | Always `ok` (the dashboard calls it *handoff log*). Read the lines for failed WIP pushes. |
 | 13 | `ssh` (`--net` only) | `ssh -T git@github.com` authenticates | Warn. Set up an SSH key for GitHub, or clone-on-demand and WIP pushes over SSH will fail. |
 | 14 | `syncthing` | The local Syncthing API answers | Warn. Optional per machine. Install and start Syncthing, or run `cwm pair --start`. See [Device Sync](Device-Sync). |
 
@@ -210,8 +265,10 @@ then open a new terminal.
 | The terminal window opened by Resume or Add account closes immediately | Fixed in v0.6.1: the window now stays open on failure and waits for Enter. On v0.6.0, run the command from the toast in your own terminal to read the error. A window that never appears is logged in `~/.cwm/logs/terminal.log` (v0.6.1). |
 | Resume or Add account shows a command to copy instead of opening a window | No terminal was found (headless machine, no `DISPLAY`/`WAYLAND_DISPLAY`, or no supported terminal installed). Run the command in any terminal, or set `$TERMINAL` (Linux). |
 | `unknown project … not in the workspace manifest` | Open the repo once with `cwm open <name>` in a terminal, so it is recorded in `repos.tsv`. |
-| Devices tab says Syncthing isn't configured | Install and start Syncthing ([Device Sync](Device-Sync)). |
-| The page doesn't update by itself | It falls back to refreshing every 15 seconds while visible. Press `r` to refresh now. |
+| Devices tab shows *Keep this workspace in sync across your devices* | Syncthing isn't set up on this machine. Follow the three steps on the card ([Device Sync → The Devices tab](Device-Sync#the-devices-tab)); it is optional. |
+| The connection pill says `offline – retry` and a banner says *"cwm is not reachable"* | The agent stopped answering. Start it with `cwm dashboard`, then press **retry** (or click the pill). |
+| The page doesn't update by itself | It falls back to refreshing every 15 seconds while visible; the connection pill shows when data last arrived (`live 12s ago`). Press `r` to refresh now. |
+| An old `#wip` bookmark | Still works: it opens the **handoff** tab (renamed in v0.7.2). |
 
 ### Sessions and launching
 
@@ -231,8 +288,8 @@ See the [troubleshooting table in Device Sync](Device-Sync#troubleshooting-sync)
 
 *v0.6.1.* One report with everything a maintainer needs, redacted for you:
 
-- **Dashboard:** press **Copy debug logs** (Health tab, the bug icon in the
-  header, or the footer; shortcut `d`). It is copied to the clipboard; if the
+- **Dashboard:** press **copy debug logs** (Health tab, the statusline, the
+  command palette, or the ⋯ / **more** menu on small screens; shortcut `d`). It is copied to the clipboard; if the
   browser blocks that, a window shows the text, already selected.
 - **Terminal:** `cwm debug --copy`, or `cwm debug > debug.txt`.
 
@@ -252,7 +309,8 @@ still be there, so read it once before posting.
 ## Still stuck?
 
 1. Copy the [debug bundle](#the-debug-bundle) (or run `cwm version` and
-   `cwm doctor --json` on v0.6.0).
+   `cwm doctor --json` on v0.6.0). *Since v0.7.2*, **copy version info** in
+   the dashboard's About window gives the exact build in one line.
 2. Check the [FAQ](FAQ).
 3. Open a [bug report](https://github.com/Mr-JoE1/cwm/issues/new?template=bug_report.yml)
    and paste it. [Reporting Issues](Reporting-Issues) explains what else to

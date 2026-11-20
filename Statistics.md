@@ -12,9 +12,29 @@ The same numbers appear in three places:
 
 | Where | What |
 |---|---|
-| The dashboard's **Stats** tab (shortcut `7`) | KPI cards, a 53-week activity heatmap, top projects / models / accounts, token kinds, a 30-day trend. See [Dashboard Tour → Stats](Dashboard-Tour#the-stats-tab). |
+| The dashboard's **stats** tab (shortcut `7`) | KPI cards, an activity heatmap for the last 12 months, top projects / models / accounts, token kinds, a 30-day trend. See [Dashboard Tour → Stats](Dashboard-Tour#the-stats-tab). |
 | `cwm stats` | A table in the terminal, or `--json` for scripts. See [below](#cwm-stats). |
 | `GET /api/stats` | The JSON behind both. See [Local API Reference](Local-API-Reference#get-apistats). |
+
+<p align="center">
+  <img alt="Stats tab, dark theme: KPI cards with the ≈ cost estimate, the activity heatmap for the last 12 months, top projects and models as solid bars, and the billed and cache token bars" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-stats-dark-1440.png" width="100%">
+</p>
+
+### What the range changes in the dashboard
+
+*Since v0.7.2:*
+
+- The **range** selector (7d / 30d / 90d / 1y / all) drives the KPI cards and
+  the breakdowns (top projects, top models, token kinds, accounts) only.
+- The **heatmap** is always titled *activity, last 12 months* and always
+  shows the last 12 months, whatever range you pick. The **tokens, last 30
+  days** trend always shows 30 days.
+- **Token kinds** are two bars: **billed** (input + output) and **cache**
+  (cache write + cache read). Each bar shows its split, for example *input
+  2.7k · output 105k*, and its share of all tokens.
+- **est. cost** is shown as `≈ $3.61` in neutral strong text, never in a
+  warning or success colour; per-model shares read `≈ $1.20 est.`.
+- Bars are solid, in one colour, with a rounded end.
 
 The workspace is shared by every account and syncs between your devices
 ([Device Sync](Device-Sync)), so the stats cover every device and account
@@ -160,7 +180,7 @@ device, or one you removed). cwm **never guesses**: not from the default
 account, not from the device. Raw account uuids never appear in the dashboard,
 the CLI, the API or the debug bundle; you only ever see account names.
 
-In the dashboard, the Accounts card appears when there is more than one entry
+In the dashboard, the **accounts** card appears when there is more than one entry
 to show.
 
 ## The cost estimate
@@ -180,6 +200,8 @@ subscription plans are flat-rate, so this is not what you pay.
 - Cache writes use the 5-minute or 1-hour price as the transcript recorded
   them; without that detail a write counts as 5-minute. Tiered prices use the
   base tier. Batch, long-context and regional surcharges are not modelled.
+- In the dashboard the estimate is prefixed with `≈` (*since v0.7.2*), so
+  it never reads as an exact amount.
 - **Models without a price** count as **$0** and are listed as *unpriced*
   (`unpriced` in the JSON, a line at the end of `cwm stats`, the cost card's
   tooltip in the dashboard).
