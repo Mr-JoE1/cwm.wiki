@@ -6,6 +6,7 @@
 - [Installation](Installation)
 - [First-Time Setup](First-Time-Setup)
 - [Dashboard Tour](Dashboard-Tour)
+- [Statistics](Statistics)
 - [Accounts](Accounts)
 - [Sessions & Resume](Sessions-and-Resume)
 - [Device Sync](Device-Sync)

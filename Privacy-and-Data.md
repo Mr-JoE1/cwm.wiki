@@ -13,6 +13,9 @@ it makes.
   synced folder and are never returned by the dashboard API or `--json` output.
 - **The dashboard is local.** It listens on `127.0.0.1` behind a per-user key
   and loads nothing from the internet.
+- **Stats are local.** *v0.7.1.* The Stats tab and `cwm stats` are computed on
+  your machine from the transcripts already in the workspace. No Anthropic API
+  is called and the numbers are sent nowhere. See [Statistics](Statistics#privacy).
 
 ## What is stored where
 
@@ -34,6 +37,7 @@ Windows, or `$CWM_HOME`):
 | `logs/` | `agent.log` (no keys), `wip.log` (WIP pushes), hook logs | ❌ never |
 | `backups/` | Copies made before imports and account removals, with receipts | ❌ never |
 | `state/` | Small machine-local state (for example the Windows task definition) | ❌ never |
+| `cache/stats.json` | *v0.7.1.* The stats cache: per transcript its size, mtime, read offset and the counted events (session ids, models, the `session-owner` account uuids Claude Code wrote, times and token counts; no message text). Derived from `workspace/projects/`, mode 0600, safe to delete | ❌ never |
 
 Outside the cwm home:
 
@@ -69,8 +73,10 @@ settings. That is Syncthing's behaviour and configuration, not cwm's.
 ## What the dashboard API exposes
 
 The local API returns the same data as the CLI views: projects, sessions (first
-prompt, message count, branch), devices, dirty repos, health checks, and
-account **identity** (name, email, plan, default, last login). It never returns
+prompt, message count, branch), devices, dirty repos, health checks, account
+**identity** (name, email, plan, default, last login) and, since v0.7.1, usage
+stats (counts per day, project, model and account name; never account uuids or
+message text). It never returns
 credentials, and the key itself never appears in a response. Every request
 needs the key, and every action also needs a CSRF header. Details:
 [Security Model](Security-Model) and [Local API Reference](Local-API-Reference).

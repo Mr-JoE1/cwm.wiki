@@ -1,6 +1,6 @@
 Where cwm is, and where it is going. The authoritative plan is [docs/ARCH-V2.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/ARCH-V2.md#new-roadmap). Every row below links back to the decisions behind it ([Decision-Log](Decision-Log)).
 
-**On this page:** [At a glance](#at-a-glance) · [Released](#released) · [On main, not yet tagged](#on-main-not-yet-tagged) · [v0.7.1 — Stats and activity](#v071--stats-and-activity) · [v0.8 — Everything in the browser](#v08--everything-in-the-browser) · [v1.0 — Launch](#v10--launch) · [Open verification items](#open-verification-items) · [Not planned](#not-planned)
+**On this page:** [At a glance](#at-a-glance) · [Released](#released) · [v0.7.1 — Stats and activity](#v071--stats-and-activity) · [v0.8 — Everything in the browser](#v08--everything-in-the-browser) · [v1.0 — Launch](#v10--launch) · [Open verification items](#open-verification-items) · [Not planned](#not-planned)
 
 ## At a glance
 
@@ -10,42 +10,40 @@ Where cwm is, and where it is going. The authoritative plan is [docs/ARCH-V2.md]
 | v0.2 | Go core, workspace-first account system, MCP, import/migrate | ✅ released (`v0.2.0`) |
 | v0.3 | Automated Syncthing pairing (`cwm pair`, `cwm devices`) | ✅ released (`v0.3.0`) |
 | v0.4 | Session browser (`cwm sessions --pick`), `wip dirty`, Windows-green CI | ✅ released (`v0.4.0` – `v0.4.2`) |
-| v0.5 | Web dashboard, setup wizard, resume and pair from the browser, `.deb` | ✅ released: **`v0.5.0` is the latest release** (beta) |
-| v0.6 | One-line install, always-on agent, autostart on 3 OSes, macOS builds | 🟢 merged on `main`, **not tagged** |
-| v0.7 | Cyber UI + brand: themes, live updates, mobile layout | 🟢 merged on `main`, **not tagged** |
-| v0.7.1 | Stats & activity heatmap | 🚧 next |
-| v0.8 | Everything in the browser + in-dashboard terminal | 🗓️ planned |
+| v0.5 | Web dashboard, setup wizard, resume and pair from the browser, `.deb` | ✅ released (`v0.5.0`, beta) |
+| v0.6 | One-line install, always-on agent, autostart on 3 OSes, macOS builds | ✅ released (`v0.6.0`) |
+| v0.7 | Cyber UI + brand: themes, live updates, mobile layout | ✅ released (shipped in `v0.6.0`) |
+| v0.6.x | Windows field fixes, Claude Code lookup, debug bundle; Accounts tab, verified claude, quiet fresh installs | ✅ released (`v0.6.1`, `v0.6.2`) |
+| v0.7.1 | Stats & activity heatmap | ✅ done |
+| v0.8 | Everything in the browser + in-dashboard terminal | 🚧 next |
 | v1.0 | Launch | 🗓️ planned |
 
 ## Released
 
-The last tagged release is **v0.5.0** (beta), with Linux and Windows archives and `.deb` packages. The beta label stays until the [open verification items](#open-verification-items) for the dashboard are confirmed on real hardware. Per-release scope: `SPEC.md` (v0.1) and `SPEC-V0.2.md` … `SPEC-V0.5.md` in the repo.
+The [latest release](https://github.com/Mr-JoE1/cwm/releases/latest) has Linux, Windows and macOS archives and `.deb` packages, and the [one-line installers](Installation) install it. Per-release scope: `SPEC.md` (v0.1) and `SPEC-V0.2.md` … `SPEC-V0.7.1.md` in the repo.
 
-## On main, not yet tagged
+**v0.6 — one-line install + always-on** ([SPEC-V0.6](https://github.com/Mr-JoE1/cwm/blob/main/SPEC-V0.6.md), D31–D39, tagged `v0.6.0`): `install.sh` / `install.ps1` with mandatory checksum verification; `cwm agent` with a persistent token and single-instance lock; `cwm dashboard`; `cwm service install|uninstall|status|start|stop|rotate-token` for systemd `--user` + XDG, Task Scheduler and LaunchAgents; `cwmd.exe`; macOS builds and the Terminal.app launcher; `--version`/`-v`; single-dash flags; SSE live updates (`/api/events`), `/healthz`, `/login`.
 
-**v0.6 — one-line install + always-on** ([SPEC-V0.6](https://github.com/Mr-JoE1/cwm/blob/main/SPEC-V0.6.md), D31–D39): `install.sh` / `install.ps1` with mandatory checksum verification; `cwm agent` with a persistent token and single-instance lock; `cwm dashboard`; `cwm service install|uninstall|status|start|stop|rotate-token` for systemd `--user` + XDG, Task Scheduler and LaunchAgents; `cwmd.exe`; macOS builds and the Terminal.app launcher; `--version`/`-v`; single-dash flags; SSE live updates (`/api/events`), `/healthz`, `/login`.
+**v0.7 — cyber UI + brand** ([SPEC-V0.7](https://github.com/Mr-JoE1/cwm/blob/main/SPEC-V0.7.md), D40–D46, shipped in `v0.6.0`): logo and icons; design tokens; system/dark/light themes without flash; an idle-frozen canvas background; toasts; keyboard shortcuts; phone layout; SSE with polling fallback.
 
-**v0.7 — cyber UI + brand** ([SPEC-V0.7](https://github.com/Mr-JoE1/cwm/blob/main/SPEC-V0.7.md), D40–D46): logo and icons; design tokens; system/dark/light themes without flash; an idle-frozen canvas background; toasts; keyboard shortcuts; phone layout; SSE with polling fallback.
+**v0.6.1 — Windows field fixes** ([SPEC-V0.6.1](https://github.com/Mr-JoE1/cwm/blob/main/SPEC-V0.6.1.md), D49–D53): the step-by-step installer look, readable output on legacy Windows consoles, finding Claude Code off `PATH`, `cwm debug` and **Copy debug logs**.
 
-Until v0.6.0 is tagged, install these features from source:
-
-```sh
-go install github.com/Mr-JoE1/cwm/cmd/cwm@main     # Go 1.25+
-```
-
-The one-line installer URLs go live once the GitHub Pages source is enabled (see [Release-Process](Release-Process#installers-on-github-pages)). They install the latest **tagged** release, so they deliver v0.6 features only after the v0.6.0 tag.
+**v0.6.2 — accounts tab, verified claude, quiet fresh installs** ([SPEC-V0.6.2](https://github.com/Mr-JoE1/cwm/blob/main/SPEC-V0.6.2.md), D54–D59): the dashboard's **Accounts** tab, `cwm account login`, behaviour-verified `claude`, no doctor noise on a fresh install.
 
 ## v0.7.1 — Stats and activity
 
-Local usage statistics, computed only from the session JSONL files already in your workspace (**D48**: no Anthropic API, no telemetry). They cover every device and account that wrote into the workspace.
+**Status: done** ([SPEC-V0.7.1](https://github.com/Mr-JoE1/cwm/blob/main/SPEC-V0.7.1.md), D60–D66). It ships with the first release tagged v0.7.1 or later; until then, build from `main` (`go install github.com/Mr-JoE1/cwm/cmd/cwm@main`, Go 1.25+).
 
-- `internal/stats`: incremental scan of `workspace/projects/*/*.jsonl`, cached per file by size + mtime in `~/.cwm/cache/stats.json`; assistant entries de-duplicated by `message.id`
-- tokens split into input / output / cache-write / cache-read, per model, per project and per account
-- `GET /api/stats?range=…` and `cwm stats [--json]`
-- UI: KPI cards (sessions, messages, total tokens, active days, current/longest streak), a GitHub-style 53-week **activity heatmap** (sessions or tokens, hover tooltip), per-project and per-model breakdowns, a 30-day token trend
-- an optional "API-equivalent cost" from a static per-model price table, always labelled an estimate (subscription plans are flat-rate)
+Local usage statistics, computed only from the session JSONL files already in your workspace (**D48**: no Anthropic API, no telemetry). They cover every device and account that wrote into the workspace. User docs: [Statistics](Statistics).
 
-**Exit test:** numbers match a reference count on demo fixtures exactly; a full scan of 1,000 sessions takes < 2 s, a re-scan < 200 ms.
+- `internal/stats`: incremental scan of `workspace/projects/*/*.jsonl` with a per-file cache in `~/.cwm/cache/stats.json` (unchanged files reused, grown files resumed); every `message.id` counted once (D60, D61)
+- tokens split into input / output / cache write / cache read, per model, per project and per account; accounts attributed only from Claude Code's own `session-owner` entries, else `unattributed` (D62)
+- `GET /api/stats?range=…&tz=…` and `cwm stats [--range] [--tz] [--json]`; a `stats` change in the `/api/events` snapshot (D64)
+- the **Stats** tab (`7`): KPI cards (sessions, messages, total tokens, active days, current/longest streak), a 53-week **activity heatmap** (sessions, messages or tokens; keyboard-navigable, with tooltips), top projects, models and accounts, the token-kind split, a 30-day token trend (D65)
+- an "API-equivalent cost" from a static per-model list-price table, always labelled an estimate (subscription plans are flat-rate) (D63)
+- polish (D66): a hand-tuned 16 px favicon, tab shortcut digits as key caps, near-opaque panels, installer notes that wrap, `cwm account remove --delete-config`, `cwm mcp add --env / --url` with unknown fields kept, no repos.tsv warning on a fresh workspace
+
+**Exit test:** numbers match hand-computed golden fixtures exactly; on 1,000 generated sessions a full scan takes < 2 s and a rescan of an unchanged workspace < 200 ms.
 
 ## v0.8 — Everything in the browser
 
@@ -80,7 +78,6 @@ These are implemented and covered by unit tests, fakes, CI or headless runs, but
 | Lighthouse accessibility score ≥ 90 (target of v0.7) | contrast, labels, roles, focus and reduced motion checked by hand |
 | Idle CPU in a GPU-backed desktop browser | measured only in headless software-rendered Chromium |
 | SSE live updates against the real v0.6 `/api/events` from the v0.7 UI | built on parallel branches; merged, needs an end-to-end check |
-| One-line installers served from GitHub Pages | Pages not enabled yet; tested with the local harness |
 
 ## Not planned
 

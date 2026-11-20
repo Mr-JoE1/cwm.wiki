@@ -28,6 +28,33 @@ cwm mcp add fetch -- npx -y @modelcontextprotocol/server-fetch
 Adding a name that already exists replaces its entry. Add `--dry-run` to see
 what would change.
 
+### Environment variables
+
+*v0.7.1.* `--env KEY=VALUE` (repeatable, before the `--`) gives a command
+server its environment:
+
+```sh
+cwm mcp add search --env SEARCH_API_KEY=example-key -- npx -y example-search-mcp
+```
+
+### Remote servers
+
+*v0.7.1.* A server that runs elsewhere is added by URL instead of a command:
+
+```sh
+cwm mcp add docs --url https://mcp.example.com/mcp --header 'Authorization: Bearer example-token'
+cwm mcp add events --url https://mcp.example.com/sse --type sse
+```
+
+| Flag | Meaning |
+|---|---|
+| `--url <url>` | The server's `http://` or `https://` address |
+| `--type http\|sse` | The transport; `http` when not given |
+| `--header 'K: V'` | An HTTP header sent to the server; repeatable |
+
+Give either `--url` or `-- <command>`, not both. `--env` is for command
+servers only; `--type` and `--header` are for `--url` servers only.
+
 ## List and remove
 
 ```sh
@@ -35,9 +62,14 @@ cwm mcp list
 ```
 
 ```text
-name   command  args
-fetch  npx      -y @modelcontextprotocol/server-fetch
+name    type   command / url                args
+docs    http   https://mcp.example.com/mcp
+events  sse    https://mcp.example.com/sse
+fetch   stdio  npx                          -y @modelcontextprotocol/server-fetch
+search  stdio  npx                          -y example-search-mcp
 ```
+
+Command servers show as `stdio`; remote servers show their URL (*v0.7.1*).
 
 ```sh
 cwm mcp remove fetch
@@ -51,9 +83,29 @@ reads:
 ```json
 {
   "mcpServers": {
+    "docs": {
+      "headers": {
+        "Authorization": "Bearer example-token"
+      },
+      "type": "http",
+      "url": "https://mcp.example.com/mcp"
+    },
     "fetch": {
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-fetch"
+      ],
+      "command": "npx"
+    },
+    "search": {
+      "args": [
+        "-y",
+        "example-search-mcp"
+      ],
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-fetch"]
+      "env": {
+        "SEARCH_API_KEY": "example-key"
+      }
     }
   }
 }
@@ -61,20 +113,24 @@ reads:
 
 Writes are atomic, and other entries are kept when you add or remove one.
 
-> [!WARNING]
-> `cwm mcp` manages **`command` and `args` only**. If you edit `mcp.json` by
-> hand and add other fields (for example `env`, or a remote server's `url`),
-> the next `cwm mcp add` or `remove` rewrites the file without them. Either
-> manage the file only by hand, or only with `cwm mcp`.
+**Hand edits are safe** (*v0.7.1*). `cwm mcp add` and `remove` change only the
+one server entry they are asked about. Every other top-level key in the file
+and every field of every server, including ones cwm doesn't set itself (for
+example `cwd`, `timeout`, an `oauth` block, or anything Claude Code adds
+later), is kept as it is. The file is
+written with sorted keys and a 2-space indent, so the first write after a hand
+edit may reorder keys, but nothing is dropped. (Before v0.7.1, cwm kept only
+`command` and `args` and rewrote the file without other fields.)
 
 ## Tips
 
 - **The command must exist on every device.** `npx`, `uvx`, `docker` or a
   local script path has to resolve on each machine where you launch Claude
   Code. Prefer commands on `PATH` over absolute paths that differ per OS.
-- **Secrets:** `mcp.json` syncs to all your devices. Don't put API keys
-  directly in `args`. Let the server read them from the environment or its own
-  config instead.
+- **Secrets:** `mcp.json` syncs to all your devices, and `--env` values and
+  `--header` values are stored in it as plain text. Don't put API keys there
+  (or in `args`) unless you are fine with them on every paired device. Prefer a
+  server that reads its key from your shell environment or its own config.
 - Servers you add with `claude mcp add` inside a session are stored in that
   account's own config. They stay per account and per machine, and cwm leaves
   them alone.

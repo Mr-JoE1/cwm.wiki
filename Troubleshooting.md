@@ -21,11 +21,13 @@ Since *v0.6.2* a fresh install is quiet. The checks for `workspace/settings.json
 and `workspace/hooks/` report `ok` when those don't exist, because the Go binary
 never uses them: it writes a `settings.json` into each launch folder when it
 assembles one, and runs hooks as `cwm hook …`. The `CLAUDE_CONFIG_DIR`
-shell-profile check no longer runs on Windows. What can remain, all harmless:
+shell-profile check no longer runs on Windows. Since *v0.7.1* a missing
+`repos.tsv` is `ok` too while the workspace has no session folders yet
+(`ok: no repos.tsv yet (created on first launch)`). What can remain, all
+harmless:
 
 ```text
 warn: CLAUDE_CONFIG_DIR not exported in ~/.bashrc or ~/.profile — …   (Linux/macOS only; a bash-kit check)
-warn: repos.tsv not readable — no repos recorded yet (open a repo via cwm to create it)
 warn: syncthing not reachable (optional per machine — cwm pair sets it up): …
 ```
 
@@ -48,7 +50,7 @@ lands in the debug bundle's *recent API errors*.
 | 8a | `claude-cleared` | *v0.6.2.* A saved `claude_path` stopped being Claude Code and cwm cleared it | Always `ok` (informational): says which file was dropped and why. See [A stale or wrong claude binary](#a-stale-or-wrong-claude-binary). |
 | 9 | `config-dir` | `CLAUDE_CONFIG_DIR` is exported in `~/.bashrc` or `~/.profile` | Warn. Bash-kit check; the Go binary sets it per launch. Harmless unless you use the bash kit. Not run on Windows (*v0.6.2*). |
 | 9a | `path-duplicates` | *v0.6.2.* Your `PATH` lists some folders more than once | Always `ok` (informational), with the count only. See [Duplicate PATH entries](#duplicate-path-entries). |
-| 10 | `repos-tsv` | `workspace/repos.tsv` is readable and every line is `name<TAB>url` | Warn if unreadable (no repos recorded yet: open one through cwm) or if lines are malformed (fix or delete them). |
+| 10 | `repos-tsv` | `workspace/repos.tsv` is readable and every line is `name<TAB>url` | `ok` when it doesn't exist and `projects/` has no session folders yet: the first launch creates both (*v0.7.1*). Warn if it is missing next to existing session folders or unreadable (open a repo through cwm once), or if lines are malformed (fix or delete them). |
 | 11 | `session-folders` | No dash-prefixed (path-named) session folders in `projects/` | Warn, with the folder names. These came from plain `claude` launches and won't resume on another OS. Launch through `cwm open` from now on. |
 | 12 | `wip-log` | Shows the last 3 lines of `~/.cwm/logs/wip.log` | Always `ok`. Read the lines for failed WIP pushes. |
 | 13 | `ssh` (`--net` only) | `ssh -T git@github.com` authenticates | Warn. Set up an SSH key for GitHub, or clone-on-demand and WIP pushes over SSH will fail. |

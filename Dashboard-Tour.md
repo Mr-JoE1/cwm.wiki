@@ -34,10 +34,57 @@ With autostart, the dashboard opens by itself at every login
 | 4 | **WIP** | Local repos with uncommitted changes: what to commit or push before you switch devices. | `cwm wip dirty` |
 | 5 | **Health** | The `cwm doctor` checks as ok / warn / fail pills (local checks only, no SSH probe), plus **Copy debug logs** and **Report a bug**. | `cwm doctor`, `cwm debug` |
 | 6 | **Accounts** | *v0.6.2.* One card per Claude account with its login state (*no login yet*, *login in progress*, *logged in*, *login failed*) and **Log in again / Retry login**, **Make default**, **Remove** (backup first). An **Add account** form, and a banner when the default account has no login yet. See [Accounts → The Accounts tab](Accounts#the-accounts-tab). | `cwm account add/login/use/remove` |
+| 7 | **Stats** | *v0.7.1.* Your activity from the local transcripts: KPI cards, a 53-week heatmap, top projects, models and accounts, token kinds and a 30-day trend. See [The Stats tab](#the-stats-tab) below and [Statistics](Statistics). | `cwm stats` |
 
 | Projects (light theme) | Health (light theme) |
 |---|---|
 | <img alt="Projects tab, light theme" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-projects-light.png"> | <img alt="Health tab, light theme" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-health-light.png"> |
+
+### The Stats tab
+
+*v0.7.1.* Everything on this tab is computed on your machine from the session
+transcripts already in the workspace, the same numbers as `cwm stats`. What
+counts and how is explained in [Statistics](Statistics).
+
+<p align="center">
+  <img alt="Stats tab, dark theme: KPI cards, activity heatmap, top projects and models" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-stats-dark.png" width="100%">
+</p>
+
+- **Range:** **7d / 30d / 90d / 1y / all** at the top right. The tab remembers
+  your choice. The range applies to the cards and breakdowns; the heatmap
+  always shows the last 53 weeks and the trend the last 30 days.
+- **KPI cards:** sessions, messages (with the prompts · replies split), total
+  tokens (shown compact, like `1.2M`; hover for the exact number), active days,
+  current streak (with the longest one), and **Est. cost**, labelled *"est.,
+  list prices — your plan may be flat-rate"*. Hover the cost to see the
+  price-list date and any unpriced models.
+- **Activity heatmap:** 53 weeks, one column per week, GitHub-style. Weeks start
+  on Monday, or on Sunday where your browser's locale does. Month labels run
+  along the top, Mon / Wed / Fri down the left. The **Sessions / Messages /
+  Tokens** toggle picks what the colour shows (remembered too); the five shades
+  go from *no activity* to the busiest quarter of your active days. Hover or
+  focus a day for a tooltip such as *"1,234 tokens on Tue, 18 Nov 2026"*. The
+  heatmap opens on today; on a phone it scrolls sideways inside its card.
+- **Keyboard:** the heatmap is one stop in the tab order. Inside it, `↑` `↓`
+  move by day, `←` `→` by week, and `Home` / `End` jump to the first and last
+  day. Every day is a button with the same text as its tooltip for screen
+  readers.
+- **Breakdowns:** **Top projects** and **Top models** as bars (models with
+  their share of the estimate), **Token kinds** as one stacked bar with a
+  legend (input, output, cache write, cache read), **Tokens, last 30 days** as
+  a small trend chart, and **Accounts** when there is more than one to show
+  (including *unattributed*).
+- **Empty state:** with no activity at all the tab says *"No sessions yet —
+  start one and your activity appears here."* With activity outside the chosen
+  range it suggests a longer range and still shows the heatmap.
+
+The page sends your browser's time zone, so days match your clock. If the
+agent doesn't know that zone, it falls back to its own. New activity appears
+within about a minute (the agent rescans at most every 60 seconds).
+
+| Stats (light theme) |
+|---|
+| <img alt="Stats tab, light theme" src="https://raw.githubusercontent.com/Mr-JoE1/cwm/main/docs/img/gui-stats-light.png"> |
 
 ### Resume from the browser
 
@@ -103,7 +150,8 @@ The **Pair device** form on the Devices tab runs the same pairing code as
 
 The page keeps itself current. With the v0.6 agent it listens to a live event
 stream (`/api/events`), so new sessions, accounts and projects show up within
-seconds. If the stream isn't available, it refreshes every 15 seconds while the
+seconds, and the Stats tab refreshes when the agent's numbers change
+(*v0.7.1*). If the stream isn't available, it refreshes every 15 seconds while the
 tab is visible. Refreshes skip identical data, so your scroll position, focus
 and filter survive.
 
@@ -113,7 +161,7 @@ Press `?` in the dashboard to see them.
 
 | Key | Action |
 |---|---|
-| `1` – `5` | Switch tab |
+| `1` – `7` | Switch tab (Sessions, Projects, Devices, WIP, Health, Accounts, Stats) |
 | `/` | Filter sessions |
 | `t` | Cycle theme (system → dark → light) |
 | `b` | Animated background on / off |
@@ -122,8 +170,14 @@ Press `?` in the dashboard to see them.
 | `?` | Show the shortcuts |
 | `Esc` | Close the dialog / leave the filter |
 | `←` `→` | Move between tabs when a tab has focus |
+| `←` `→` `↑` `↓`, `Home`, `End` | Move between days in the Stats heatmap (*v0.7.1*) |
 
 Shortcuts are ignored while you type in a field.
+
+*v0.7.1:* the tab labels no longer show their digit next to the name, where
+it read like a count. Each tab's number now appears as a small key cap in its
+corner when you hover the tab, give it keyboard focus, or while the `?` help is
+open.
 
 ## Security in one paragraph
 
@@ -137,4 +191,4 @@ new tab when you click it. Details: [Security Model](Security-Model) and
 
 ---
 
-**See also:** [First-Time Setup](First-Time-Setup) · [Sessions & Resume](Sessions-and-Resume) · [Auto-Start & Service](Auto-Start-and-Service) · [Local API Reference](Local-API-Reference)
+**See also:** [First-Time Setup](First-Time-Setup) · [Statistics](Statistics) · [Sessions & Resume](Sessions-and-Resume) · [Auto-Start & Service](Auto-Start-and-Service) · [Local API Reference](Local-API-Reference)

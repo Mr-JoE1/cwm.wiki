@@ -54,8 +54,23 @@ Never. Account folders live outside the synced folder. Log in once per device
 for each account you use there.
 
 **Does cwm send any data anywhere?**
-No telemetry and no cloud. Sync is peer-to-peer between your devices. See
-[Privacy & Data](Privacy-and-Data) for every network connection.
+No telemetry and no cloud. Sync is peer-to-peer between your devices. Usage
+stats (v0.7.1) are computed locally from your transcripts and never leave the
+machine. See [Privacy & Data](Privacy-and-Data) for every network connection.
+
+**Can cwm show how much I use Claude Code?**
+Yes, since v0.7.1: the dashboard's **Stats** tab and `cwm stats` count
+sessions, messages, tokens, active days and streaks from the transcripts in
+your workspace, per project, model and account, with an *estimated*
+API-equivalent cost at list prices (your plan may be flat-rate). They don't
+show plan limits or remaining quota. See [Statistics](Statistics).
+
+**Why is some of my activity "unattributed"?**
+cwm only ties a transcript to an account when Claude Code recorded the account
+in it and that account is one of your cwm accounts on this machine. Older
+transcripts, accounts you only use on another device and removed accounts show
+up as *unattributed*; cwm never guesses. See
+[Statistics → Accounts](Statistics#accounts).
 
 **Can I keep using my existing `~/.claude` setup?**
 Yes. `cwm import` copies it into the workspace without modifying the original.

@@ -99,11 +99,10 @@ the release's `checksums.txt`. Details, options and manual downloads:
 
 | Version | Status |
 |---|---|
-| **v0.5.0** | Latest release (beta): web dashboard, setup wizard, `.deb` packages |
-| **v0.6** | Merged on `main`, not tagged: one-line install, always-on agent, autostart, macOS builds |
-| **v0.7** | Merged on `main`, not tagged: cyber UI, dark/light themes, live updates, mobile layout |
-| v0.7.1 | Next: stats and an activity heatmap |
-| v0.8 | Planned: everything in the browser, with an in-dashboard terminal |
+| v0.5 | Released: web dashboard, setup wizard, `.deb` packages |
+| **v0.6.x** | Released (`v0.6.0` – `v0.6.2`): one-line install, always-on agent, autostart, macOS builds, the v0.7 cyber UI, the Accounts tab |
+| **v0.7.1** | Done: stats and an activity heatmap ([Statistics](Statistics)) |
+| v0.8 | Next: everything in the browser, with an in-dashboard terminal |
 | v1.0 | Planned: launch |
 
 Full details: [Roadmap](Roadmap).

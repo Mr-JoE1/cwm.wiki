@@ -1,11 +1,11 @@
-An index of every architectural decision, one line each. The full text, with reasoning, lives in the repo: [docs/PLAN.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/PLAN.md) (D1–D27, D31–D46) and [docs/ARCH-V2.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/ARCH-V2.md#decisions-maintainer-2026-11-18) (D28–D30, D47, D48).
+An index of every architectural decision, one line each. The full text, with reasoning, lives in the repo: [docs/PLAN.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/PLAN.md) (D1–D27, D31–D46, D49–D66) and [docs/ARCH-V2.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/ARCH-V2.md#decisions-maintainer-2026-11-18) (D28–D30, D47, D48).
 
 ## How decisions work
 
 - Decisions are numbered **D1, D2, …** and dated. PLAN.md lists them newest first.
 - A decision is **binding until a newer entry supersedes it**. A superseding entry says so explicitly. Example: D36 supersedes D27's "macOS has no terminal path".
 - Numbers are never reused. D31–D39 (v0.6) and D40–D46 (v0.7) were assigned on parallel branches, so v0.7 started at D40 to avoid collisions.
-- **Adding one:** if your change affects architecture, a security property, a dependency, the sync layout or a public contract (CLI output, `--json` shapes, `/api/*`), add an entry with the **next free number, currently D49**, to `docs/PLAN.md` in the same PR, and cite it in the commit message, e.g. `feat(gui): … (D49)`. See [Contributing](Contributing#design-decisions).
+- **Adding one:** if your change affects architecture, a security property, a dependency, the sync layout or a public contract (CLI output, `--json` shapes, `/api/*`), add an entry with the **next free number, currently D67**, to `docs/PLAN.md` in the same PR, and cite it in the commit message, e.g. `feat(gui): … (D49)`. See [Contributing](Contributing#design-decisions).
 
 | Src | Link |
 |---|---|
@@ -108,6 +108,18 @@ An index of every architectural decision, one line each. The full text, with rea
 | D44 | Feedback via toasts; the 501 fallback is a sticky toast with a Copy button | PLAN |
 | D45 | Live updates: feature-detected SSE, else 15 s polling; tolerant client | PLAN |
 | D46 | Asset rules enforced by test: no external refs, no HTML sinks, no inline script/style, 150 KB budget | PLAN |
+
+## v0.7.1 — stats & activity (2026-11-20)
+
+| # | Decision | Src |
+|---|---|---|
+| D60 | What counts: top-level `projects/*/*.jsonl` only; each `message.id` once, usage from the line with the most output tokens; prompts exclude tool results and `isMeta`; `<synthetic>` ignored; bad lines skipped | PLAN |
+| D61 | Incremental scan with a per-file cache (`cache/stats.json`: size, mtime, offset, head hash); 15-minute UTC buckets, so range and time zone are re-aggregations, never rescans; a bad cache is a rescan | PLAN |
+| D62 | Accounts only from Claude Code's `session-owner` entries mapped through recorded uuids, else `unattributed`; camelCase `oauthAccount` keys read; raw uuids never shown | PLAN |
+| D63 | Cost is an API-equivalent estimate from one static list-price table with a date; unknown models $0 and listed; always labelled "est., list prices — your plan may be flat-rate" | PLAN |
+| D64 | One stats engine per agent: background single-flight scan at most every 60 s, requests aggregate the cached index; `stats` fingerprint in the `/api/events` snapshot; `cwm stats --json` = the API body; tzdata embedded | PLAN |
+| D65 | Stats tab (7th, key `7`): KPI cards, accessible 53-week heatmap, breakdowns, 30-day trend; browser zone in `?tz=` | PLAN |
+| D66 | Polish: 16 px favicon, tab digits as key caps, near-opaque panels, installer wrap, `account remove --delete-config`, `mcp add` keeps unknown fields and gains `--env/--url/--type/--header`, no repos.tsv warning on a fresh workspace | PLAN |
 
 ## Planned direction (2026-11-18)
 

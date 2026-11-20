@@ -14,6 +14,7 @@ read the pages in order. Otherwise, jump to the one you need.
 | Page | What's inside |
 |---|---|
 | [Dashboard Tour](Dashboard-Tour) | The tabs, themes, keyboard shortcuts, live updates and phone layout |
+| [Statistics](Statistics) | *v0.7.1.* Sessions, messages, tokens, streaks and an estimated cost, from your local transcripts: what is counted and how |
 | [Accounts](Accounts) | Adding, listing, switching and removing Claude logins; importing an existing setup |
 | [Sessions & Resume](Sessions-and-Resume) | Opening repos, the session browser, resuming on any device, WIP handoff |
 | [Device Sync](Device-Sync) | Syncthing pairing, what syncs and what never does, versioning, sync health |

@@ -109,7 +109,17 @@ cwm account list
 
 `last-login` is when the account's credentials file last changed, a simple
 freshness signal. cwm doesn't show live usage numbers: the endpoint behind
-them is undocumented, and cwm never makes up data.
+them is undocumented, and cwm never makes up data. What it does show, since
+v0.7.1, is how much each account has done according to your own transcripts:
+see [Statistics → Accounts](Statistics#accounts).
+
+*v0.7.1:* cwm reads the login identity (e-mail, account uuid, organization)
+from the `oauthAccount` block of the account's `.claude.json` in both
+spellings: Claude Code's own camelCase keys (`emailAddress`, `accountUuid`,
+`organizationName`) and the snake_case ones older cwm versions expected.
+Before, real `.claude.json` files yielded no account uuid, so activity could
+not be tied to an account. The uuid is only used to attribute stats and is
+never shown.
 
 For scripts:
 
@@ -137,10 +147,14 @@ cwm --account work myproject       # same, short form
 ## Remove an account
 
 ```sh
-cwm account remove work                  # asks for confirmation
-cwm account remove work --yes            # no prompt (required when not in a terminal)
-cwm account remove work --delete-dir     # also delete its folders after the backup
+cwm account remove work                         # asks for confirmation, then whether to delete its folder
+cwm account remove work --yes                   # no prompt (required when not in a terminal); folder kept
+cwm account remove work --delete-config         # also delete its folders after the backup
+cwm account remove work --delete-config --yes   # the same, no prompt
 ```
+
+`--delete-config` arrived in v0.7.1; `--delete-dir` (v0.6.2) still works and
+means the same.
 
 The command line and the dashboard's **Remove** button do exactly the same
 thing:
@@ -149,10 +163,32 @@ thing:
    `~/.cwm/backups/<timestamp>-account-work/`. If the backup fails, nothing is
    removed.
 2. Remove the account from `config.toml`.
-3. With `--delete-dir` (the dashboard's *also delete its config dir* box),
-   delete `~/.cwm/accounts/work/` and `~/.cwm/launch/work/`. Without it, the
-   folder stays on disk, as before v0.6.2. An account folder that lives
-   outside `~/.cwm/accounts` (an imported one) is never deleted.
+3. With `--delete-config` (the dashboard's *also delete its config dir*
+   box), delete `~/.cwm/accounts/work/` and `~/.cwm/launch/work/`. Without
+   it, the folder stays on disk, as before v0.6.2.
+
+*v0.7.1:* without either flag and without `--yes`, in an interactive terminal,
+cwm asks a second question after the confirmation:
+
+```text
+cwm: back up and remove this account? [y/N]: y
+cwm: also delete its config folder /home/<you>/.cwm/accounts/work? [y/N]: n
+✓ account work removed (backup in /home/<you>/.cwm/backups/<timestamp>-account-work)
+```
+
+Both questions come before anything is touched. Anything but `y` / `yes`
+keeps the folder. Scripts and other non-interactive runs never delete a folder
+unless `--delete-config` is given.
+
+**Only folders inside the cwm home are ever deleted** (`~/.cwm/accounts/<name>`
+and `~/.cwm/launch/<name>`). An account folder that lives elsewhere (for
+example one registered by an import) is kept, the second question isn't asked
+for it, and with `--delete-config` cwm deletes the launch folder only and
+says so:
+
+```text
+kept its config folder <dir> (outside the cwm home; delete it yourself if you no longer need it)
+```
 
 Two rules (*v0.6.2*):
 

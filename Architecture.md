@@ -22,7 +22,7 @@ The ARCH-V2 target architecture. Everything except `internal/webterm` exists on 
 ```
 
 > [!NOTE]
-> **Planned, not on `main`:** `internal/webterm` (in-dashboard terminal, v0.8, D30/D47) and `internal/stats` (token stats and activity heatmap, v0.7.1, D48). See [Roadmap](Roadmap).
+> **Planned:** `internal/webterm` (in-dashboard terminal, v0.8, D30/D47). See [Roadmap](Roadmap). `internal/stats` (v0.7.1, D48, D60–D64) is done.
 
 Design principles that shape every package:
 
@@ -144,6 +144,7 @@ second launch / cwm dashboard ──▶ GET /api/agent with the token ──▶ 
 | `internal/syncthing` | Syncthing discovery and REST client (D17) |
 | `internal/syncengine` | pairing, folder sharing, versioning, detached `--start` |
 | `internal/status` | the one data layer (D26) |
+| `internal/stats` | *v0.7.1.* usage stats from the transcripts: incremental scan + cache, dedupe, aggregation, price table (D60–D64) |
 | `internal/doctor` | the 12 health checks, text + JSON |
 | `internal/gui` | dashboard HTTP server, auth, actions, SSE, `/login`, `/healthz` |
 | `internal/gui/term` | terminal launcher per OS (argv only) |

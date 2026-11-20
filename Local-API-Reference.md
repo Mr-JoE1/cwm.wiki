@@ -118,6 +118,7 @@ All read endpoints are `GET` (or `HEAD`), need auth, and do **not** need CSRF.
 | [`/api/csrf`](#get-apicsrf) | derived CSRF value | 200 |
 | [`/api/claude`](#get-apiclaude) | where cwm finds Claude Code (*v0.6.1*) | 200 |
 | [`/api/debug`](#get-apidebug) | redacted plain-text debug bundle (*v0.6.1*) | 200 |
+| [`/api/stats`](#get-apistats) | usage stats from the local transcripts (*v0.7.1*) | 200, 400, 500 |
 | [`/api/events`](#live-events-sse) | SSE stream | 200 |
 
 ### `GET /api/version`
@@ -301,6 +302,58 @@ The derived value for `X-CWM-CSRF`, never the token itself.
 
 The text is **redacted as a whole** before it is sent: tokens and values under secret-looking keys (`token`, `secret`, `key`, `password`, … in any case and in JSON, TOML, env or header form), `?t=…` and similar URL parameters, 64+ character hex strings, e-mail addresses, PEM/SSH private keys, the user's home folder (→ `~`) and user name inside paths, other users' home folders (→ `<user>`). Account folders, `.credentials.json` and `server.toml` are never read. It still needs the token, like every `/api/*` endpoint.
 
+### `GET /api/stats`
+
+*v0.7.1.* Sessions, messages, tokens, streaks and the cost estimate, computed from the session transcripts in the workspace (D60–D64). The same body is what `cwm stats --json` prints. What is counted and how: [Statistics](Statistics).
+
+```
+GET /api/stats?range=30d&tz=Europe/Paris
+```
+
+| Parameter | Values | Default |
+|---|---|---|
+| `range` | `7d`, `30d`, `90d`, `365d` (alias `1y`) or `all` | `30d` |
+| `tz` | an IANA zone name; days are counted in it | the agent's local zone |
+
+Authenticated like every GET, no CSRF. An unknown `range` or `tz` is **`400`** (`unknown range "2w" (want 7d, 30d, 90d, 365d or all)`, `unknown time zone "…"`). `500` only if the first scan of the workspace fails.
+
+```json
+{
+  "range": "365d", "tz": "Europe/Paris", "from": "2025-11-21", "to": "2026-11-20",
+  "totals": {"sessions": 0, "messages": 0, "user_messages": 0, "assistant_messages": 0,
+             "tokens": {"input": 0, "output": 0, "cache_write": 0, "cache_read": 0, "total": 0},
+             "active_days": 0, "first_activity": "…", "last_activity": "…"},
+  "streaks": {"current": 0, "longest": 0, "longest_start": "…", "longest_end": "…"},
+  "daily": [{"date": "2026-11-20", "sessions": 0, "messages": 0,
+             "tokens": {"input": 0, "output": 0, "cache_write": 0, "cache_read": 0, "total": 0}}],
+  "calendar": [{"date": "…", "sessions": 0, "messages": 0, "tokens": 0}],
+  "top_projects": [{"name": "…", "sessions": 0, "messages": 0, "tokens": {…}}],
+  "top_models":   [{"name": "…", "sessions": 0, "messages": 0, "tokens": {…}, "cost_usd": 0}],
+  "accounts":     [{"name": "…|unattributed", "sessions": 0, "messages": 0, "tokens": {…}}],
+  "cost_estimate": {"usd": 0, "prices_updated": "2026-11-20", "note": "est., list prices — your plan may be flat-rate"},
+  "unpriced": ["…"],
+  "scanned_files": 0, "scan_ms": 0, "cache_hit_ratio": 0
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `range`, `tz` | the canonical range (`1y` comes back as `365d`) and the zone used |
+| `from`, `to` | the first and last day of the range (`YYYY-MM-DD`, in `tz`); for `all`, `from` is the first active day |
+| `totals` | the range's sessions, messages (= `user_messages` + `assistant_messages`), tokens by kind (`total` is the sum), active days. `first_activity` / `last_activity` (RFC 3339, in `tz`) are omitted when nothing is counted |
+| `streaks` | all-time, independent of the range: `current`, `longest` and the longest run's first and last day (omitted while there is none) |
+| `daily` | one row per day from `from` to `to`, zero days included |
+| `calendar` | always the last 378 days (54 weeks, enough for a 53-week grid with either week start), totals only; `tokens` is the day's total |
+| `top_projects`, `top_models` | at most 10 each, by total tokens, then messages, then name. Only models carry `cost_usd` |
+| `accounts` | every account with activity in the range, same order; `unattributed` for messages without a known owner. Names only, never account uuids |
+| `cost_estimate` | the API-equivalent estimate at list prices: `usd`, the price table's date and the caveat that must be shown with it |
+| `unpriced` | models without a price, counted as $0 (empty array when none) |
+| `scanned_files`, `scan_ms`, `cache_hit_ratio` | describe the scan the answer came from: transcripts seen, how long that scan took, the share of files reused unchanged from the cache. A cached answer reports that earlier scan |
+
+The request never waits for a scan once the agent has one: it re-aggregates the index in memory (a millisecond job) and, when that index is older than 60 seconds, starts a background rescan for the next request. Only the very first request after the agent starts waits for the first scan (which reads the cache in `~/.cwm/cache/stats.json`). A different `range` or `tz` never triggers a rescan.
+
+`/api/debug` contains no stats data.
+
 ## Action endpoints
 
 All action endpoints are `POST` with `Content-Type: application/json`, need auth **and** `X-CWM-CSRF`, and accept a single JSON object (≤ 16 KiB, unknown fields rejected). Launch actions open a real terminal window on the machine running the agent (D27).
@@ -462,10 +515,10 @@ data: {"changed":["sessions"],"snapshot":{…}}
 
 ```json
 { "initialized": true, "accounts": ["main", "work"], "logins": ["main=done", "work=in_progress"],
-  "projects": 3, "sessions": 57, "newestSession": "2026-11-18T08:59:12Z" }
+  "projects": 3, "sessions": 57, "newestSession": "2026-11-18T08:59:12Z", "stats": "190/3712405/1795186600000" }
 ```
 
-`logins` (*v0.6.2*) is `name=login_status` per account, so a login finishing in its terminal reaches every open dashboard as an `accounts` change. `changed` lists the sections that differ, in this order: `initialized`, `accounts`, `projects`, `sessions`. `newestSession` is omitted when there are none. Streams end when the client disconnects, the agent shuts down, or the token is rotated.
+`logins` (*v0.6.2*) is `name=login_status` per account, so a login finishing in its terminal reaches every open dashboard as an `accounts` change. `stats` (*v0.7.1*) is an opaque fingerprint of the stats engine's all-time totals (messages, tokens, last activity), read from its cached index: building the snapshot never scans, it only nudges the 60-second background refresh. It is omitted until the first scan has finished. Compare it for equality only. `changed` lists the sections that differ, in this order: `initialized`, `accounts`, `projects`, `sessions`, `stats`; on `"stats"` the dashboard refetches [`/api/stats`](#get-apistats). `newestSession` is omitted when there are none. Streams end when the client disconnects, the agent shuts down, or the token is rotated.
 
 ## curl examples
 
@@ -488,6 +541,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/sessions?project=alpha&limi
 curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/doctor"
 curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/claude"     # v0.6.1
 curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/debug"      # v0.6.1, plain text
+curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/stats?range=7d&tz=UTC"   # v0.7.1
 
 # an action: Bearer + CSRF header + JSON content type
 curl -s -X POST "$BASE/api/pair" \

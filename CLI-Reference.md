@@ -2,7 +2,7 @@ Every `cwm` command and flag. The dashboard covers daily use; the CLI does
 everything and is the interface for scripts. `cwm help <command>` prints the
 usage line for any command.
 
-**On this page:** [Synopsis](#synopsis) · [Global flags](#global-flags) · [Workspace](#workspace) · [Projects & sessions](#projects--sessions) · [Accounts](#accounts) · [MCP](#mcp) · [Sync](#sync) · [Dashboard & agent](#dashboard--agent) · [Health & info](#health--info) · [Hooks](#hooks) · [JSON output](#json-output) · [Environment variables](#environment-variables) · [Exit codes](#exit-codes) · [Reserved names](#reserved-names)
+**On this page:** [Synopsis](#synopsis) · [Global flags](#global-flags) · [Workspace](#workspace) · [Projects & sessions](#projects--sessions) · [Stats](#stats) · [Accounts](#accounts) · [MCP](#mcp) · [Sync](#sync) · [Dashboard & agent](#dashboard--agent) · [Health & info](#health--info) · [Hooks](#hooks) · [JSON output](#json-output) · [Environment variables](#environment-variables) · [Exit codes](#exit-codes) · [Reserved names](#reserved-names)
 
 ## Synopsis
 
@@ -20,6 +20,7 @@ cwm <repo> [new|last] [claude args...]      open a repo (clone on demand)
 | [`list`](#cwm-list) | Workspace projects with session counts |
 | [`sessions`](#cwm-sessions) | List and resume workspace sessions |
 | [`wip`](#cwm-wip) | WIP push, sync branches, dirty repos |
+| [`stats`](#cwm-stats) | Usage stats from the local transcripts (*v0.7.1*) |
 | [`account`](#cwm-account) | Add, list, switch and remove Claude accounts |
 | [`mcp`](#cwm-mcp) | Manage the workspace `mcp.json` |
 | [`pair`](#cwm-pair) | Pair this workspace with another device |
@@ -34,7 +35,7 @@ cwm <repo> [new|last] [claude args...]      open a repo (clone on demand)
 | [`hook`](#cwm-hook) | Hook entry points (called by Claude Code) |
 | `help [command]` | Help for cwm or a command |
 
-`agent`, `dashboard` and `service` arrived with v0.6.0; `debug` arrives with v0.6.1.
+`agent`, `dashboard` and `service` arrived with v0.6.0, `debug` with v0.6.1, `stats` with v0.7.1.
 
 ## Global flags
 
@@ -147,6 +148,36 @@ never fails; problems are logged to `~/.cwm/logs/wip.log`. `wip dirty` scans
 clones under the repos root only. JSON: an array of
 `{"name","changed","lastCommit"}`.
 
+## Stats
+
+### `cwm stats`
+
+```text
+cwm stats [--range 7d|30d|90d|365d|all] [--tz ZONE] [--json]
+```
+
+*v0.7.1.* Sessions, messages (prompts + replies), tokens (input, output, cache
+write, cache read), active days, current and longest streak, top projects,
+top models, accounts, a 14-day bar column and the estimated API-equivalent
+cost, computed from the session transcripts in the workspace. Nothing is
+fetched or sent.
+
+| Flag | Meaning |
+|---|---|
+| `--range R` | `7d`, `30d` (default), `90d`, `365d` or `all`; `1y` is an alias of `365d` |
+| `--tz ZONE` | Count days in this IANA zone (default: the machine's local zone) |
+| `--json` | Print exactly the [`GET /api/stats`](Local-API-Reference#get-apistats) body, same encoder; only `scanned_files`, `scan_ms` and `cache_hit_ratio` differ between runs |
+
+```sh
+cwm stats --range 7d
+cwm stats --range all --tz UTC --json
+```
+
+An unknown range or zone is an error (exit 1). The table uses only characters
+that have an ASCII fallback (`█` → `#`, `·` → `-`), so legacy consoles stay
+readable. The cost is always labelled *"est., list prices — your plan may be
+flat-rate"*. What is counted and how: [Statistics](Statistics).
+
 ## Accounts
 
 ### `cwm account`
@@ -156,7 +187,7 @@ cwm account add <name>
 cwm account login <name>
 cwm account list [--json]
 cwm account use <name>
-cwm account remove <name> [--delete-dir] [--yes]      (alias: rm)
+cwm account remove <name> [--delete-config] [--yes]   (alias: rm; --delete-dir = --delete-config)
 ```
 
 | Subcommand | What it does |
@@ -165,7 +196,7 @@ cwm account remove <name> [--delete-dir] [--yes]      (alias: rm)
 | `list` | Name, email, plan, default, last login. JSON: array of `{"name","email","plan","default","last_login"}`, identity fields only |
 | `login` | *v0.6.2.* Runs `claude auth login` again for an existing account and refreshes its identity |
 | `use` | Sets the default account |
-| `remove` | Backs the account folder up to `backups/`, then unregisters it. Asks first; `--yes` is required when not interactive. The folder stays on disk unless `--delete-dir` (*v0.6.2*) is given. The last account is refused; removing the default promotes the first remaining account (*v0.6.2*). |
+| `remove` | Backs the account folder up to `backups/`, then unregisters it. Asks first; `--yes` is required when not interactive. The folder stays on disk unless `--delete-config` (*v0.7.1*; `--delete-dir` since *v0.6.2* is the same flag) is given, or, in an interactive terminal without `--yes`, you answer `y` to a second prompt, *also delete its config folder …? [y/N]* (*v0.7.1*). Only folders inside the cwm home (`accounts/<name>`, `launch/<name>`) are ever deleted: an imported folder elsewhere is kept and the command says so. The last account is refused; removing the default promotes the first remaining account (*v0.6.2*). |
 
 `add` and `login` record the login state the dashboard shows in
 `~/.cwm/state/account-login/<name>.json`. Names: `[a-z0-9][a-z0-9_-]{0,31}`,
@@ -176,13 +207,33 @@ not all digits, not a cwm command or `cwm account` action. See [Accounts](Accoun
 ### `cwm mcp`
 
 ```text
-cwm mcp add <name> -- <command> [args...]
-cwm mcp list
-cwm mcp remove <name>
+usage: cwm mcp add|list|remove
+
+  add <name> [--env K=V]... -- <command> [args...]
+                                      register a command (stdio) server in workspace/mcp.json
+  add <name> --url <url> [--type http|sse] [--header 'K: V']...
+                                      register a remote server (type defaults to http)
+  list                                show configured servers
+  remove <name>                       drop a server
+
+  Other keys and fields in mcp.json are kept as they are.
 ```
 
 Manages `workspace/mcp.json`, which is passed to every launch as
-`--mcp-config`. Adding an existing name replaces it. See [MCP Servers](MCP-Servers).
+`--mcp-config`. Adding an existing name replaces it.
+
+| Flag | Meaning |
+|---|---|
+| `--env K=V` | *v0.7.1.* An environment variable for a command server; repeatable |
+| `--url <url>` | *v0.7.1.* A remote server at this `http://` or `https://` URL instead of a command |
+| `--type http\|sse` | *v0.7.1.* The remote server's transport (default `http`); only with `--url` |
+| `--header 'K: V'` | *v0.7.1.* An HTTP header for a remote server; repeatable; only with `--url` |
+
+Give either `--url` or `-- <command>`, not both. `--env` applies to command
+servers only, `--type` and `--header` to `--url` servers only. Since v0.7.1,
+`add` and `remove` keep every other key and field in the file (written with
+sorted keys and 2-space indent), and `list` shows a remote server's URL in the
+*command / url* column. See [MCP Servers](MCP-Servers).
 
 ## Sync
 
@@ -336,6 +387,7 @@ Views share one data layer with the dashboard API, so the JSON matches the
 | `cwm devices --json` | array of devices |
 | `cwm wip dirty --json` | array of dirty repos |
 | `cwm account list --json` | array of accounts (identity only) |
+| `cwm stats --json` | one object, the `/api/stats` body (*v0.7.1*) |
 | `cwm doctor --json` | array of `{"name","status","detail","lines"?}`, status `ok`/`warn`/`fail`; exit code still 1 if any check fails |
 
 ## Environment variables
@@ -364,10 +416,11 @@ Windows, exits with Claude Code's exit code).
 A repo can't be named after a cwm command:
 
 ```text
-init import open list wip doctor account mcp hook version help statusline gui pair devices sessions agent service dashboard debug
+init import open list wip doctor account mcp hook version help statusline gui pair devices sessions agent service dashboard debug stats
 ```
 
-`debug` is reserved from v0.6.1: a repo named `debug` opens with `cwm open debug`.
+`debug` is reserved from v0.6.1 and `stats` from v0.7.1: a repo named `debug`
+or `stats` opens with `cwm open debug` / `cwm open stats`.
 
 ## Legacy: the v0.1 bash kit
 
