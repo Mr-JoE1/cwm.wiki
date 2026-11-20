@@ -66,7 +66,7 @@ No Homebrew or Scoop (maintainer decision, D25). winget is deferred to v1.0.
 [`pages.yml`](https://github.com/Mr-JoE1/cwm/blob/main/.github/workflows/pages.yml) publishes `scripts/install.sh`, `scripts/install.ps1` and `scripts/pages/index.html` to GitHub Pages (D29) on pushes to `main` that touch those files or the workflow, and on manual dispatch. It shellchecks `install.sh` first.
 
 > [!WARNING]
-> **One-time setup required:** repo **Settings → Pages → Build and deployment → Source: GitHub Actions**. Pages is **not enabled yet**, so `https://mr-joe1.github.io/cwm/install.sh` and `install.ps1` return 404 until it is. After enabling it, run the Pages workflow once (Actions → Pages → Run workflow).
+> **One-time setup (done):** repo **Settings → Pages → Build and deployment → Source: GitHub Actions**. `https://mr-joe1.github.io/cwm/install.sh` and `install.ps1` are served from the Pages workflow; on a fork, enable Pages the same way and run the workflow once (Actions → Pages → Run workflow).
 
 The installers always download the **latest release** (or `--version X`). A v0.6 installer published before a v0.6.x tag exists would install v0.5.0, whose archives contain no agent or autostart commands. Publish the installers together with, or after, the first v0.6 tag.
 

@@ -5,11 +5,12 @@ user with one line, from a release archive, from a `.deb`, or from source.
 
 > [!NOTE]
 > **Release status.** The one-line installers, the always-on agent and the macOS
-> builds shipped with **v0.6.0**, the current release. **v0.6.1** (in
-> progress) adds the step-by-step installer look described below, readable
-> output on old Windows consoles, and finds Claude Code even when its folder
-> is not on `PATH`. Until it is tagged, the installer pages and features
-> marked *v0.6.1* need [`go install …@main`](#install-from-source-or-main).
+> builds shipped with **v0.6.0**. **v0.6.1** added the step-by-step installer
+> look described below, readable output on old Windows consoles, and finds
+> Claude Code even when its folder is not on `PATH`; **v0.6.2** is the current
+> release. Features marked with a newer version than the latest
+> [release](https://github.com/Mr-JoE1/cwm/releases/latest) need
+> [`go install …@main`](#install-from-source-or-main).
 
 ## One-line install
 

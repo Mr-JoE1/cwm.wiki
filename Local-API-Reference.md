@@ -112,7 +112,7 @@ All read endpoints are `GET` (or `HEAD`), need auth, and do **not** need CSRF.
 | [`/api/projects`](#get-apiprojects) | workspace projects | 200, 409, 500 |
 | [`/api/sessions`](#get-apisessions) | sessions, newest first | 200, 400 |
 | [`/api/accounts`](#get-apiaccounts) | accounts (identity only) | 200, 500 |
-| [`/api/devices`](#get-apidevices) | paired Syncthing devices | 200, 502, 503 |
+| [`/api/devices`](#get-apidevices) | paired Syncthing devices | 200, 502 |
 | [`/api/wip`](#get-apiwip) | repos with uncommitted work | 200, 500 |
 | [`/api/doctor`](#get-apidoctor) | health checks | 200 |
 | [`/api/csrf`](#get-apicsrf) | derived CSRF value | 200 |
