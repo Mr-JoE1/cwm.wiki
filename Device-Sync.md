@@ -85,7 +85,7 @@ The dashboard's third tab (shortcut `3`, `~/cwm/devices`) shows the same data
 as `cwm devices`.
 
 <p align="center">
-  <img alt="Devices tab, dark theme" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-devices-dark-1440.png" width="100%">
+  <img alt="Devices tab, dark theme: the sync onboarding card with three numbered steps and copyable commands, shown while Syncthing is not set up" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-devices-dark-1440.png" width="100%">
 </p>
 
 **Syncthing not set up yet.** *Since v0.7.2* the tab shows an onboarding card

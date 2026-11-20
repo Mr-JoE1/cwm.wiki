@@ -38,7 +38,7 @@ A good reproduction is short and starts from a clean state. You can often reprod
 ## What to attach
 
 **Easiest (v0.6.1): the debug bundle.** In the dashboard press **Copy debug
-logs** (Health tab, header bug icon or footer), or run:
+logs** (Health tab, the statusline at the bottom, or the ⋯ menu on narrow screens), or run:
 
 ```sh
 cwm debug --copy          # copies the report; prints it if no clipboard tool works

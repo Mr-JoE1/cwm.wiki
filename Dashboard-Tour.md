@@ -77,7 +77,7 @@ and the CLI (`cwm wip`) keep their names.
 
 | Handoff (dark theme) | Devices (dark theme) |
 |---|---|
-| <img alt="Handoff tab, dark theme: local clones with uncommitted changes and their last commit" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-handoff-dark-1440.png"> | <img alt="Devices tab, dark theme" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-devices-dark-1440.png"> |
+| <img alt="Handoff tab, dark theme: local clones with uncommitted changes and their last commit" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-handoff-dark-1440.png"> | <img alt="Devices tab, dark theme: the sync onboarding card with three numbered steps and copyable commands, shown while Syncthing is not set up" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-devices-dark-1440.png"> |
 
 ### Sessions
 

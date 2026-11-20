@@ -142,7 +142,7 @@ gamma  1 changed file(s)  fix: guard nil account in launch
 
 `cwm wip dirty` only looks at clones under the repos root on this machine. A
 repo that isn't cloned here counts as clean. No rows means everything is
-committed. The dashboard's **WIP** tab shows the same list.
+committed. The dashboard's **handoff** tab (called WIP before v0.7.2) shows the same list.
 
 ---
 
