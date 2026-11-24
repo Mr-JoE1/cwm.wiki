@@ -1,5 +1,6 @@
-cwm (Claude Workspace Manager) gives your Claude Code setup a home of its own:
-one private workspace that every account and every device shares. This page
+cwm (Claude Workspace Manager) makes your Claude Code setup one workspace
+that every account and every device shares, kept local and synced only
+between your own machines. This page
 explains the ideas behind it and gets you from zero to a running session.
 
 ## The problem cwm solves
@@ -19,22 +20,23 @@ a single config folder on a single machine, mixed in with the login:
 
 | Idea | What it means |
 |---|---|
-| **Workspace** | Your content: sessions and memory (`projects/`), `skills/`, `agents/`, `commands/`, `rules/`, `plugins/`, `output-styles/`, `scheduled-tasks/`, `CLAUDE.md`, `history.jsonl`, `mcp.json` and the repo list `repos.tsv`. It lives in `~/.cwm/workspace`. |
-| **Accounts** | Claude logins, nothing else. Each one lives in `~/.cwm/accounts/<name>/` and stays on the machine. Every account sees the same workspace. |
-| **Devices** | Your machines. The workspace folder syncs between them peer-to-peer with Syncthing. Credentials never travel. |
+| **Workspace** | Your content: sessions (`projects/`), prompt history, `CLAUDE.md`, `skills/`, `agents/`, `commands/`, `rules/`, `output-styles/`, `scheduled-tasks/`, `plugins/`, `settings.json`, cwm's `mcp.json` and the repo list `repos.tsv`. There is one per machine. By default (**capture mode**) it is `~/.claude` itself, so every Claude Code run on the machine lands in it: plain `claude`, the IDE extensions, the desktop app. **Isolated mode** keeps it in `~/.cwm/workspace` instead, for runs started through cwm ([Capture vs. Isolated](Capture-vs-Isolated)). |
+| **Accounts** | Claude logins, nothing else. They are kept in a credential vault, `~/.cwm/accounts/<name>/` (on macOS the login itself is in the Keychain), that never leaves the machine. Switching the default account swaps the login; every account sees the same workspace. A second account can run beside the default one ([Accounts](Accounts)). |
+| **Devices** | Your machines. An allow-list of workspace items syncs between them peer-to-peer with Syncthing. Credentials and `.claude.json` never travel ([Device Sync](Device-Sync)). |
 
-When you launch a project, cwm assembles a launch folder
-(`~/.cwm/launch/<account>/`) from the workspace plus that account's login,
-points Claude Code at it, and pins the session folder name to the repo name.
-Every OS then writes to the same `projects/<repo>/` folder, so a session
-started on Linux resumes on Windows or macOS.
+Claude Code names each session folder after the absolute project path, which
+differs per machine and OS. In capture mode cwm therefore **mirrors** each
+session under the folder name this machine's path for the same repo produces,
+so a session started in `C:\Users\me\repos\app` resumes in
+`/home/me/repos/app` ([Sessions & Resume](Sessions-and-Resume)). In isolated
+mode cwm pins the folder name to the repo name instead.
 
 ## Prerequisites
 
 | Requirement | Needed for |
 |---|---|
 | Linux, Windows 10/11 or macOS, on amd64 or arm64 | everything |
-| [Claude Code](https://docs.claude.com/en/docs/claude-code) **≥ 2.1.234** | launching sessions (older versions can't pin the session folder name) |
+| [Claude Code](https://docs.claude.com/en/docs/claude-code) **≥ 2.1.234** | launching sessions (older versions can't pin the session folder name, which isolated mode and parallel accounts use) |
 | `git`, plus an SSH key with access to your repos | cloning repos on demand and WIP handoff |
 | [Syncthing](https://syncthing.net) on each device | device sync only (optional on a single machine) |
 
@@ -53,10 +55,14 @@ started on Linux resumes on Windows or macOS.
    ```
 
    The installer verifies the download, runs `cwm init`, sets up autostart
-   and opens the dashboard.
+   and opens the dashboard. `cwm init` picks capture mode. An existing
+   `~/.claude` is adopted in place: nothing moves, and its current login is
+   saved in the vault as the account `default`. Coming from cwm v0.7? See
+   [Migration](Migration).
 
 2. **Add an account** in the dashboard's setup wizard ([First-Time Setup](First-Time-Setup)),
-   or in a terminal:
+   or in a terminal (skip this if Claude Code is already logged in; that
+   login was imported as `default`):
 
    ```sh
    cwm account add main
@@ -71,20 +77,20 @@ started on Linux resumes on Windows or macOS.
    cwm open myproject        # or just: cwm myproject
    ```
 
+   In capture mode a plain `claude` in any folder works just as well: the
+   session is in the workspace either way.
+
 4. **Optional: pair a second device** so the workspace follows you
    ([Device Sync](Device-Sync)).
-
-> [!NOTE]
-> Until **v0.6.0** is tagged, the one-line installer URLs aren't live yet.
-> Install from `main` with `go install github.com/Mr-JoE1/cwm/cmd/cwm@main`
-> and run `cwm init` yourself. See [Installation](Installation#install-from-source-or-main).
 
 ## Where to go next
 
 - Get to know the dashboard: [Dashboard Tour](Dashboard-Tour)
 - Find and resume any session: [Sessions & Resume](Sessions-and-Resume)
 - All commands at a glance: [CLI Reference](CLI-Reference)
-- Already have a Claude setup? Import it: [Accounts](Accounts#import-an-existing-setup)
+- Capture or isolated, and how to switch: [Capture vs. Isolated](Capture-vs-Isolated)
+- Coming from cwm v0.7, or bringing another folder: [Migration](Migration)
+- Every setting: `cwm config list`, or the dashboard's Settings tab ([Dashboard Tour](Dashboard-Tour#settings))
 
 ---
 

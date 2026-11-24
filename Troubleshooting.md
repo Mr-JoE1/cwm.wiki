@@ -8,34 +8,42 @@ can't see.
 cwm doctor              # local checks only: fast, works offline
 cwm doctor --net        # also probes SSH access to GitHub
 cwm doctor --json       # machine-readable, for scripts and bug reports
+cwm doctor --fix        # v0.8: one maintenance pass first, then the checks
 ```
 
-Each line starts with `ok:`, `warn:` or `FAIL:`, followed by a summary such as
-`doctor: 6 ok, 4 warn, 0 fail`. The exit code is `1` only when a check
+Each line starts with `ok:`, `warn:`, `FAIL:` or `skip:`, followed by a summary such as
+`doctor: 12 ok, 0 warn, 0 fail, 1 skipped`. The exit code is `1` only when a check
 **fails**. Warnings are advice. The dashboard's **Health** tab shows the same
 checks (never with the SSH probe), explained in plain words: see
 [The Health tab](#the-health-tab).
 
-### Normal warnings on a fresh install
+### Normal output on a fresh install
 
-Since *v0.6.2* a fresh install is quiet. The checks for `workspace/settings.json`
-and `workspace/hooks/` report `ok` when those don't exist, because the Go binary
-never uses them: it writes a `settings.json` into each launch folder when it
-assembles one, and runs hooks as `cwm hook …`. The `CLAUDE_CONFIG_DIR`
-shell-profile check no longer runs on Windows. Since *v0.7.1* a missing
-`repos.tsv` is `ok` too while the workspace has no session folders yet
-(`ok: no repos.tsv yet (created on first launch)`). What can remain, all
-harmless:
+A fresh install is quiet: checks for things that don't exist yet (a
+`settings.json`, `repos.tsv`, session folders) report `ok`. *Since v0.8* the
+old `CLAUDE_CONFIG_DIR not exported in ~/.bashrc` warning is gone: capture
+mode needs no shell setup at all, and the new **claude-reads-from** check
+does the opposite job (below). What can remain is harmless:
 
 ```text
-warn: CLAUDE_CONFIG_DIR not exported in ~/.bashrc or ~/.profile — …   (Linux/macOS only; a bash-kit check)
-warn: syncthing not reachable (optional per machine — cwm pair sets it up): …
+skip: syncthing not reachable (optional per machine — cwm pair sets it up): …
 ```
 
 The dashboard behaves the same way: on a machine where Syncthing isn't set up
 yet, the **Devices** tab shows a three-step setup card instead of an error
 ([Device Sync → The Devices tab](Device-Sync#the-devices-tab)), and nothing
 lands in the debug bundle's *recent API errors*.
+
+### One command for the fixes cwm can do itself
+
+*v0.8.* `cwm doctor --fix` runs one maintenance pass of the agent right now
+(the generated `.stignore`, the `history.jsonl` conflict merge, the links of
+login-only dirs, the MCP bridge, cwm's hooks in `settings.json`, session
+mirroring), saves the live login into an empty vault entry of the default
+account, or makes the vault login live when there is no live login, and then
+runs the checks. The agent does the same pass on its own every few seconds
+to minutes, so most of these warnings clear by themselves. `--fix` never
+touches a config from before v0.8: migrate first.
 
 ## The Health tab
 
@@ -75,14 +83,25 @@ comes from the check's own text, or there is none.
 | `hook-wired` | a session hook is broken | Claude Code runs it when a session starts or ends; it fails until it is fixed. | `cwm init` |
 | `claude` | claude not found | Claude Code is not on PATH or in the usual install folders. | (the install command from the check) |
 | `claude-binary` | claude is not on your PATH | cwm finds it, but your own terminals and IDEs will not. | (the PATH command from the check) |
-| `config-dir` | your shell does not point claude at the workspace | CLAUDE_CONFIG_DIR is not exported, so a plain `claude` uses its own folder instead of the synced one. | `cwm init` |
-| `settings` | session hooks are not wired | The workspace settings.json has no SessionStart hook, so the repo list and handoff are not recorded. | `cwm init` |
+| `claude-reads-from` | claude reads another folder | A persistent CLAUDE_CONFIG_DIR points plain claude and IDEs away from the workspace. Remove the line shown. | (the command from the check) |
+| `migration` | cwm now captures all Claude Code activity | This workspace predates v0.8. Review the migration; nothing moves until you apply it. | `cwm migrate --dry-run` |
+| `settings` | session hooks are not wired | The workspace settings.json has no SessionStart hook, so the repo list and handoff are not recorded. | `cwm doctor --fix` |
+| `cwm-hooks` | cwm's hooks do not match the setting | settings.json and features.hooks disagree. | `cwm doctor --fix` |
+| `mcp-bridge` | MCP servers are out of sync | A .claude.json lacks the workspace MCP servers. | `cwm doctor --fix` |
+| `conflicts` | two versions of a file | Sync kept both; pick the one to keep. | `cwm conflicts` |
+| `vault` | the default login is not in both places | Switching needs a saved copy in the vault; plain claude needs the live one. | `cwm doctor --fix` |
 | `hook-scripts` | bash-kit hooks are wired but missing | settings.json calls hook scripts that are not there. | `cwm init` |
 | `repos-tsv` | the repo list needs attention | cwm clones repos on other devices from repos.tsv. | `cwm open <name>` when it is not readable |
-| `session-folders` | some sessions were started outside cwm | Plain `claude` created these folders; they do not follow you to your other devices. | `cwm sessions` |
-| `stignore` | the sync ignore file is missing | Without .stignore, Syncthing would copy caches and machine-only files. | `cwm init` |
+| `session-folders` | some sessions were started outside cwm | Plain `claude` created these folders; they do not follow you to your other devices. Isolated mode only. | `cwm sessions` |
+| `diverged-sessions` | a session was continued on two devices | Both copies are kept; resume picks the newest. | `cwm doctor` |
+| `stignore` | the sync ignore file is out of date | It must match the sync switches, or Syncthing shares the wrong files. | `cwm doctor --fix` |
 | `syncthing` | sync is not set up | Optional. Syncthing keeps the workspace the same on all your devices. | `cwm pair --start` |
 | `ssh` | GitHub SSH login failed | Private repos cannot be cloned until your SSH key works. | `ssh -T git@github.com` |
+
+*v0.8:* the Health tab also has a **conflicts** card when Syncthing kept two
+versions of `CLAUDE.md`, `settings.json` or another text file. Pick the
+version to keep (or keep both, merged); the other goes to `~/.cwm/backups/`.
+`cwm conflicts resolve` does the same ([Device Sync → Conflicts](Device-Sync#conflicts)).
 
 A check without a plain title (for example `hooks-executable`) shows the
 first part of its `cwm doctor` text as the title. Passing checks get a short
@@ -91,25 +110,37 @@ on PATH*, *Syncthing reachable* or *handoff log*.
 
 ## The checks, one by one
 
-| # | Name (`--json`) | What it checks | If it isn't `ok` |
-|---|---|---|---|
-| 0 | `home` | cwm can resolve its home folder (`~/.cwm`) | Only appears on a problem. **FAIL.** Run `cwm init`. |
-| 1 | `workspace` | `~/.cwm/workspace` exists | **FAIL.** Run `cwm init`, or on a new device, pair Syncthing so the folder is restored. |
-| 2 | `settings` | If `workspace/settings.json` exists, it wires hooks (`"hooks"` and `"SessionStart"` keys) | `ok` when the file doesn't exist (*v0.6.2*: the Go binary writes `settings.json` into each launch folder instead). Warn when it exists without the hook keys. |
-| 3 | `hook-wired` | Every hook command named in that `settings.json` exists and is executable | Only appears on a problem. **FAIL** if a wired hook is missing (re-run `cwm init` or the bash-kit bootstrap); warn if it isn't executable (`chmod +x`). |
-| 4 | `hooks-executable` | Summary: all wired hook commands are fine | Only appears when hooks are wired. |
-| 5 | `hook-scripts` | Bash-kit hook scripts exist in `workspace/hooks` | `ok` when there are none and nothing needs them (*v0.6.2*). Warn only when `workspace/settings.json` wires bash-kit `hooks/*.sh` scripts and the folder is empty. |
-| 6 | `stignore` | `workspace/.stignore` (the sync ignore rules) exists | Warn. Run `cwm init` to write it. Without it, machine-local files could sync. |
-| 7 | `claude` | cwm can find `claude` (see [Claude Code not found](#claude-code-not-found)) and its version is **≥ 2.1.234** | Warn. Install or upgrade Claude Code. Older versions can't pin session folder names, so cross-device resume breaks. |
-| 8 | `claude-binary` | *v0.6.1.* The exact `claude` file cwm uses, its source (`$CWM_CLAUDE`, `config.toml claude_path`, `PATH`, or *found in a well-known install folder*) and, since *v0.6.2*, what it answered when probed (`verified: 2.1.319 (Claude Code)`) | `ok` when its folder is on `PATH`. Warn when it is verified but its folder isn't on `PATH`: cwm still works, but `claude` in your own terminals won't. The line ends with the command that fixes it. |
-| 8a | `claude-cleared` | *v0.6.2.* A saved `claude_path` stopped being Claude Code and cwm cleared it | Always `ok` (informational): says which file was dropped and why. See [A stale or wrong claude binary](#a-stale-or-wrong-claude-binary). |
-| 9 | `config-dir` | `CLAUDE_CONFIG_DIR` is exported in `~/.bashrc` or `~/.profile` | Warn. Bash-kit check; the Go binary sets it per launch. Harmless unless you use the bash kit. Not run on Windows (*v0.6.2*). |
-| 9a | `path-duplicates` | *v0.6.2.* Your `PATH` lists some folders more than once | Always `ok` (informational), with the count only. See [Duplicate PATH entries](#duplicate-path-entries). |
-| 10 | `repos-tsv` | `workspace/repos.tsv` is readable and every line is `name<TAB>url` | `ok` when it doesn't exist and `projects/` has no session folders yet: the first launch creates both (*v0.7.1*). Warn if it is missing next to existing session folders or unreadable (open a repo through cwm once), or if lines are malformed (fix or delete them). |
-| 11 | `session-folders` | No dash-prefixed (path-named) session folders in `projects/` | Warn, with the folder names. These came from plain `claude` launches and won't resume on another OS. Launch through `cwm open` from now on. |
-| 12 | `wip-log` | Shows the last 3 lines of `~/.cwm/logs/wip.log` | Always `ok` (the dashboard calls it *handoff log*). Read the lines for failed WIP pushes. |
-| 13 | `ssh` (`--net` only) | `ssh -T git@github.com` authenticates | Warn. Set up an SSH key for GitHub, or clone-on-demand and WIP pushes over SSH will fail. |
-| 14 | `syncthing` | The local Syncthing API answers | Warn. Optional per machine. Install and start Syncthing, or run `cwm pair --start`. See [Device Sync](Device-Sync). |
+"Workspace" below is the workspace root of the mode: `~/.claude` in capture
+mode, `~/.cwm/workspace` in isolated mode ([Capture vs. Isolated](Capture-vs-Isolated)).
+
+| Name (`--json`) | What it checks | If it isn't `ok` |
+|---|---|---|
+| `home` | cwm can resolve its home folder (`~/.cwm`) | Only appears on a problem. **FAIL.** Run `cwm init`. |
+| `workspace` | The workspace root exists | **FAIL.** Run `cwm init`, or on a new device, pair Syncthing so the folder is restored. |
+| `claude-reads-from` | *v0.8, replaces `config-dir`.* Where Claude Code reads from: the workspace root, `.claude.json` and the credentials, all with `~`. In capture mode, that no **persistent** `CLAUDE_CONFIG_DIR` is set: an uncommented assignment in `~/.bashrc`, `~/.profile`, `~/.zshrc`, `~/.zprofile`, `~/.bash_profile` or `~/.zshenv` (sh, csh or fish syntax), the Windows user environment (`HKCU\Environment`, read only) or launchd (`launchctl getenv`) | **FAIL** in capture mode: plain `claude` and the IDEs would use another folder. The line names the file and line and gives a command that removes it (`sed -i.cwm-bak` for a profile line, a PowerShell `SetEnvironmentVariable(…, $null, 'User')` on Windows, `launchctl unsetenv` on macOS); open a new terminal afterwards. Warn on a pre-v0.8 config (migrate first). Always `ok` in isolated mode. |
+| `migration` | *v0.8.* The config is from v0.8 or later | Warn: run `cwm migrate --dry-run`, then `cwm migrate` ([Migration](Migration)). cwm never migrates on its own. |
+| `settings` | The workspace `settings.json` has cwm's `SessionStart` hook | `ok` when the file doesn't exist yet. Warn without the hook: `cwm doctor --fix`. |
+| `cwm-hooks` | *v0.8.* cwm's hook entries in `settings.json` agree with `features.hooks` (present when on, absent when off) | Warn: `cwm doctor --fix`. |
+| `hook-wired`, `hooks-executable` | Every hook command named in `settings.json` exists and is executable | **FAIL** if a wired hook is missing; warn if it isn't executable (`chmod +x`). `cwm hook …` entries need `cwm` on `PATH`. |
+| `hook-scripts` | Bash-kit hook scripts exist in `workspace/hooks` when `settings.json` wires them | Warn only then. |
+| `stignore` | *v0.8.* The workspace `.stignore` equals the allow-list generated from the `[sync]` switches | Warn: `cwm doctor --fix` rewrites it. Hand edits are overwritten by design. |
+| `mcp-bridge` | *v0.8, once `mcp.json` exists.* Every live `.claude.json` (the default's and each login-only dir's) has the workspace MCP servers | Warn: `cwm doctor --fix`, or wait for the next agent tick. |
+| `conflicts` | *v0.8.* No Syncthing conflict copies (`*.sync-conflict-*`) of synced text files | Warn, with the files: pick a version on the Health tab or with `cwm conflicts resolve`. `history.jsonl` copies are merged automatically. |
+| `vault` | *v0.8.* The default account's login is saved in the vault, and is also the live login. Checked by existence only (on macOS the Keychain item is looked up without reading the secret, so no prompt) | Warn: `cwm doctor --fix` saves the live login into an empty vault entry, or makes the vault login live when there is none. With neither: `cwm account login <name>`. |
+| `unknown-items` | *v0.8, capture mode.* Top-level items in `~/.claude` that cwm doesn't know | Always `ok` (INFO): *"Claude added X; it stays local"*. Unknown items never sync. |
+| `claude` | cwm can find `claude` (see [Claude Code not found](#claude-code-not-found)) and its version is **≥ 2.1.234** | Warn. Install or upgrade Claude Code. Older versions can't pin session folder names, which isolated mode and parallel accounts use. |
+| `claude-binary` | The exact `claude` file cwm uses, its source (`$CWM_CLAUDE`, `config.toml claude_path`, `PATH`, or *found in a well-known install folder*) and what it answered when probed (`verified: 2.1.319 (Claude Code)`) | `ok` when its folder is on `PATH`. Warn when it is verified but its folder isn't on `PATH`. The line ends with the command that fixes it. |
+| `claude-cleared` | A saved `claude_path` stopped being Claude Code and cwm cleared it | Always `ok` (informational). See [A stale or wrong claude binary](#a-stale-or-wrong-claude-binary). |
+| `path-duplicates` | Your `PATH` lists some folders more than once | Always `ok` (informational). See [Duplicate PATH entries](#duplicate-path-entries). |
+| `repos-tsv` | `workspace/repos.tsv` is readable and every line is `name<TAB>url` | `ok` when it doesn't exist and there are no session folders yet. Warn if unreadable or malformed. |
+| `session-folders` | No dash-prefixed (path-named) session folders in `projects/` | Isolated mode: warn, with the names; these came from plain `claude` runs and won't resume on another OS. Capture mode: always `ok`, because such folders are normal there and cwm mirrors them per repo. |
+| `diverged-sessions` | *v0.8, once a session has copies from several devices.* No session was continued on two devices before they synced | Warn, with the short ids: both copies are kept, and resume picks the one with the newest entry. |
+| `wip-log` | The last 3 lines of `~/.cwm/logs/wip.log` | Always `ok` (the dashboard calls it *handoff log*). |
+| `ssh` (`--net` only) | `ssh -T git@github.com` authenticates | Warn. Set up an SSH key for GitHub. |
+| `syncthing` | The local Syncthing API answers | Skipped (or warn) when not set up: optional per machine. Install and start Syncthing, or run `cwm pair --start`. See [Device Sync](Device-Sync). |
+
+The exit code is unchanged in v0.8: `1` when any check **fails**, `0`
+otherwise.
 
 ## Claude Code not found
 
@@ -276,7 +307,10 @@ then open a new terminal.
 |---|---|
 | `unknown project "x" — no ~/repos/x and no entry in …/repos.tsv` | Clone the repo into `~/repos/x` once, or open it through cwm on a device where it exists, and let `repos.tsv` sync. |
 | `workspace … does not exist` | Run `cwm init`, or wait for Syncthing to restore the folder on a new device. |
-| A session from another device doesn't show up | Check `cwm devices` (connected, 100%) and that the session was started through cwm (pinned folder), not plain `claude`. |
+| A session from another device doesn't show up | Check `cwm devices` (connected, 100%) and that `sync.sessions` is on (`cwm config get sync.sessions`). In capture mode, `cwm sessions resume <id> --dry-run` shows where cwm will put it on this machine. |
+| Plain `claude` isn't logged in, or logs in as the wrong account | `cwm account list` shows the default; `cwm account use <name>` swaps its login in. `cwm doctor` (check `vault`) says whether the live login is missing. A `CLAUDE_CONFIG_DIR` in your shell sends `claude` elsewhere: check `claude-reads-from`. |
+| After `cwm account use`, a running Claude still uses the old account | Expected: open sessions keep their login until restarted. Restart them. |
+| A second account (`cwm run --account`) doesn't see a new skill or `CLAUDE.md` (Windows) | Its login-only dir links to the workspace; where Windows refused a file symlink cwm used a hard link, which an atomic save can break. The next `cwm run` or agent tick re-links and merges it back; `cwm doctor --fix` does it now. |
 | `git clone` fails during `cwm open` | Check git access on this device: `cwm doctor --net` tests SSH to GitHub. |
 | WIP push failed | Read the tail of `~/.cwm/logs/wip.log` (shown by `cwm doctor`). Pushes are never forced, so a diverged `sync/<host>` branch needs a manual fix. |
 

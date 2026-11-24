@@ -2,7 +2,7 @@ Every `cwm` command and flag. The dashboard covers daily use; the CLI does
 everything and is the interface for scripts. `cwm help <command>` prints the
 usage line for any command.
 
-**On this page:** [Synopsis](#synopsis) · [Global flags](#global-flags) · [Workspace](#workspace) · [Projects & sessions](#projects--sessions) · [Stats](#stats) · [Accounts](#accounts) · [MCP](#mcp) · [Sync](#sync) · [Dashboard & agent](#dashboard--agent) · [Health & info](#health--info) · [Hooks](#hooks) · [JSON output](#json-output) · [Environment variables](#environment-variables) · [Exit codes](#exit-codes) · [Reserved names](#reserved-names)
+**On this page:** [Synopsis](#synopsis) · [Global flags](#global-flags) · [Workspace](#workspace) · [Projects & sessions](#projects--sessions) · [Stats](#stats) · [Accounts](#accounts) · [MCP](#mcp) · [Sync](#sync) · [Dashboard & agent](#dashboard--agent) · [Settings & migration](#settings--migration) · [Health & info](#health--info) · [Hooks](#hooks) · [JSON output](#json-output) · [Environment variables](#environment-variables) · [Exit codes](#exit-codes) · [Reserved names](#reserved-names)
 
 ## Synopsis
 
@@ -29,13 +29,18 @@ cwm <repo> [new|last] [claude args...]      open a repo (clone on demand)
 | [`agent`](#cwm-agent) | Run the always-on dashboard agent |
 | [`gui`](#cwm-gui) | Run the agent in the foreground and open it |
 | [`service`](#cwm-service) | Autostart at login (per user, no admin) |
+| [`run`](#cwm-run) | Start claude here as an account; others run in parallel (*v0.8*) |
+| [`config`](#cwm-config) | Show and change settings (*v0.8*) |
+| [`mode`](#cwm-mode) | Show or change the workspace mode (*v0.8*) |
+| [`migrate`](#cwm-migrate) | Migrate a v0.7 layout or `~/.claude`; roll back (*v0.8*) |
+| [`conflicts`](#cwm-conflicts) | List and resolve sync conflict copies (*v0.8*) |
 | [`doctor`](#cwm-doctor) | Workspace health checks |
 | [`debug`](#cwm-debug) | Redacted debug report for bug reports (*v0.6.1*) |
 | [`version`](#cwm-version) | Version information |
 | [`hook`](#cwm-hook) | Hook entry points (called by Claude Code) |
 | `help [command]` | Help for cwm or a command |
 
-`agent`, `dashboard` and `service` arrived with v0.6.0, `debug` with v0.6.1, `stats` with v0.7.1.
+`agent`, `dashboard` and `service` arrived with v0.6.0, `debug` with v0.6.1, `stats` with v0.7.1, `run`, `config`, `mode`, `migrate` and `conflicts` with v0.8. *v0.8:* `cwm <command> --help` works for every command.
 
 ## Global flags
 
@@ -51,7 +56,7 @@ Global flags go **before** the command (`cwm --account work open app`).
 
 Single-dash long flags such as `-port 47800` are accepted too, except where the
 arguments belong to Claude Code or another program: the direct-launch form,
-`open`, `hook`, `mcp`, and anything after `--`.
+`open`, `hook`, `mcp`, `run` (*v0.8*), and anything after `--`.
 
 ## Workspace
 
@@ -61,9 +66,12 @@ arguments belong to Claude Code or another program: the direct-launch form,
 cwm init [--migrate] [--account <name>] [--yes]
 ```
 
-Creates `~/.cwm` (or `$CWM_HOME`): `workspace/` with its items and `.stignore`,
-`accounts/`, `launch/`, `backups/`, `state/`, `logs/` and `config.toml`. Safe to
-re-run; existing data is kept.
+Creates `~/.cwm` (or `$CWM_HOME`): `accounts/` (the vault), `backups/`,
+`state/`, `logs/` and `config.toml`. *v0.8:* it records **capture** mode and
+makes `~/.claude` the workspace root, writing its `.stignore`. An existing
+`~/.claude` is adopted in place (nothing moves) and its live login is saved in
+the vault as the account `default`. A v0.7 layout is left alone until you run
+[`cwm migrate`](#cwm-migrate). Safe to re-run; existing data is kept.
 
 | Flag | Meaning |
 |---|---|
@@ -101,10 +109,31 @@ cwm <repo> [new|last] [claude args...]
 
 Looks for `~/repos/<repo>` (`$CWM_REPOS_ROOT`), clones it from `repos.tsv` if
 missing, prints sync hints for `sync/*` branches, then starts `claude` with
-`CLAUDE_CONFIG_DIR` set to the account's launch folder,
-`CLAUDE_CODE_PROJECT_DIR_NAME=<repo>`, and `--mcp-config` when MCP servers are
-configured. Extra arguments go to `claude` verbatim, for example
+`CLAUDE_CODE_PROJECT_DIR_NAME=<repo>`. *v0.8:* the default account uses the
+workspace root directly; in capture mode `CLAUDE_CONFIG_DIR` is **not** set,
+exactly like a plain `claude` (so the pin is ignored there, D86). In isolated
+mode `CLAUDE_CONFIG_DIR` is the workspace root. Another account
+(`--account <name>`) runs from its login-only dir `~/.cwm/accounts/<name>`.
+Before the launch cwm merges the workspace MCP servers into that account's
+`.claude.json`; `--mcp-config` is passed only when that merge failed. Extra arguments go to `claude` verbatim, for example
 `cwm open app new --resume <id>`. See [Sessions & Resume](Sessions-and-Resume).
+
+### `cwm run`
+
+```text
+cwm run [--account <name>] [-- claude args]
+```
+
+*v0.8.* Starts `claude` in the current directory as an account. The default
+account uses the workspace directly; another account runs in parallel from
+its login-only dir, sharing every session, memory and setting. Arguments
+after `--` go to `claude` verbatim. Every run re-checks the login-only dir's
+links first. See [Accounts → Run two accounts at once](Accounts#run-two-accounts-at-once).
+
+```sh
+cwm run --account work
+cwm run --account work -- -p "summarise this repo"
+```
 
 ### `cwm list`
 
@@ -120,10 +149,14 @@ projects without sessions).
 
 ```text
 cwm sessions [project] [--pick [N]] [--limit K] [--json]
+cwm sessions resume <id> [--dry-run] [--json]
+cwm sessions mirror [--json]
 ```
 
 Every session in the workspace, newest first, read straight from the session
-files. Columns: `N`, `project`, `id`, `first prompt`, `msgs`, `branch`,
+files. *v0.8:* each session id is listed once, even when copies of it exist
+under several project folders (from other devices); the JSON adds `copies`
+(how many) and `devices` (the hosts that recorded it). Columns: `N`, `project`, `id`, `first prompt`, `msgs`, `branch`,
 `modified`.
 
 | Flag | Meaning |
@@ -132,7 +165,18 @@ files. Columns: `N`, `project`, `id`, `first prompt`, `msgs`, `branch`,
 | `--pick` | Print the table and ask which row to resume |
 | `--pick N` | Resume row N directly |
 | `--limit K` | At most K rows |
-| `--json` | JSON Lines: one `{"project","id","firstPrompt","summary","messages","branch","modified"}` object per line |
+| `--json` | JSON Lines: one `{"project","id","firstPrompt","summary","messages","branch","modified"}` object per line, plus `copies` and `devices` (*v0.8*) |
+
+**`cwm sessions resume <id|prefix>`** (*v0.8*) resumes a session from any
+device. In capture mode it finds this machine's clone of the session's repo
+(same git remote; clones on demand like `cwm open`), copies or extends the
+session under the project folder Claude Code uses for that path (rewriting
+`cwd`), then starts `claude --resume <id>` in the clone. `--dry-run` prints
+the plan; `--json` prints it as JSON. In isolated mode, or with
+`features.path_mirror` off, it is `cwm open <project> new --resume <id>`.
+
+**`cwm sessions mirror`** (*v0.8*) runs one mirroring pass now (the agent
+does the same on its tick). See [Sessions & Resume](Sessions-and-Resume).
 
 ### `cwm wip`
 
@@ -192,11 +236,11 @@ cwm account remove <name> [--delete-config] [--yes]   (alias: rm; --delete-dir =
 
 | Subcommand | What it does |
 |---|---|
-| `add` | Creates `accounts/<name>/`, runs `claude auth login` into it, registers it (first account becomes default) |
+| `add` | Creates `accounts/<name>/` (its vault entry), runs `claude auth login` into it, registers it. Never logs the default out. The first account becomes the default; if the machine had no live login, its login becomes the live one (*v0.8*) |
 | `list` | Name, email, plan, default, last login. JSON: array of `{"name","email","plan","default","last_login"}`, identity fields only |
-| `login` | *v0.6.2.* Runs `claude auth login` again for an existing account and refreshes its identity |
-| `use` | Sets the default account |
-| `remove` | Backs the account folder up to `backups/`, then unregisters it. Asks first; `--yes` is required when not interactive. The folder stays on disk unless `--delete-config` (*v0.7.1*; `--delete-dir` since *v0.6.2* is the same flag) is given, or, in an interactive terminal without `--yes`, you answer `y` to a second prompt, *also delete its config folder …? [y/N]* (*v0.7.1*). Only folders inside the cwm home (`accounts/<name>`, `launch/<name>`) are ever deleted: an imported folder elsewhere is kept and the command says so. The last account is refused; removing the default promotes the first remaining account (*v0.6.2*). |
+| `login` | *v0.6.2.* Runs `claude auth login` again for an existing account and refreshes its identity. For the default account the new login also becomes the live one (*v0.8*, old files backed up) |
+| `use` | *v0.8: save back, then swap.* Saves the live login into the current default's vault entry, backs up the live files to `backups/<time>-switch-<old>-to-<new>/`, writes the new account's credentials into the live location and merges its identity keys into the live `.claude.json` (other keys untouched). Warns when a claude process is running: open sessions keep the old login until restarted |
+| `remove` | Backs the account folder up to `backups/`, then unregisters it. Asks first; `--yes` is required when not interactive. The folder stays on disk unless `--delete-config` (*v0.7.1*; `--delete-dir` since *v0.6.2* is the same flag) is given, or, in an interactive terminal without `--yes`, you answer `y` to a second prompt, *also delete its config folder …? [y/N]* (*v0.7.1*). Only folders inside the cwm home (`accounts/<name>`) are ever deleted: an imported folder elsewhere is kept and the command says so. The last account is refused. Removing the default first makes the first remaining account the default with the same save-back-then-swap as `use` (*v0.8*). Shared workspace data is never touched. |
 
 `add` and `login` record the login state the dashboard shows in
 `~/.cwm/state/account-login/<name>.json`. Names: `[a-z0-9][a-z0-9_-]{0,31}`,
@@ -219,8 +263,10 @@ usage: cwm mcp add|list|remove
   Other keys and fields in mcp.json are kept as they are.
 ```
 
-Manages `workspace/mcp.json`, which is passed to every launch as
-`--mcp-config`. Adding an existing name replaces it.
+Manages `mcp.json` in the workspace root. *v0.8:* the agent and every cwm
+launch merge it into every live `.claude.json` (the default account's and
+each login-only dir's), so the servers work in plain `claude` too.
+Adding an existing name replaces it.
 
 | Flag | Meaning |
 |---|---|
@@ -241,11 +287,14 @@ sorted keys and 2-space indent), and `list` shows a remote server's URL in the
 
 ```text
 cwm pair [--start]                      print this device's ID and pairing status
-cwm pair [--start] <device-id> [name]   pair with another device
+cwm pair [--start] <device-id> [name] [--address tcp://host:22000]...
+                                        pair with another device
 ```
 
 Sets up the `cwm-workspace` Syncthing folder (send-receive, staggered 30-day
-versioning) and shares it with the peer. Both devices must pair with each
+versioning) on the workspace root of the mode and shares it with the peer.
+`--address` (*v0.8*, repeatable) gives the peer static addresses, needed with
+`features.private_sync` on for devices outside the LAN. Both devices must pair with each
 other. `--start` launches one detached `syncthing serve --no-browser` if none is
 running. See [Device Sync](Device-Sync).
 
@@ -309,16 +358,78 @@ logon task (Windows), LaunchAgents (macOS). `--dry-run` or
 `CWM_SERVICE_DRYRUN=1` prints the plan. See
 [Auto-Start & Service](Auto-Start-and-Service).
 
+## Settings & migration
+
+### `cwm config`
+
+```text
+cwm config list [--json] | get <key> | set <key> <value>
+```
+
+*v0.8.* Every setting: `mode`, `sync.<item>` (one per synced item),
+`features.*` (`hooks`, `handoff_push`, `stats`, `autostart`,
+`open_dashboard_at_login`, `private_sync`, `update_check`, `path_mirror`),
+`display.hidden_tabs`, `display.default_tab` and `link_mode`. Bools take
+`on`/`off`; lists are comma-separated. `set` runs the same side effects as the
+dashboard's Settings tab (regenerating `.stignore`, installing or removing the
+service, Syncthing changes); put the global `--dry-run` before `config` to see them first.
+`cwm config set mode …` is `cwm mode set …`.
+
+```sh
+cwm config set sync.settings off
+cwm --dry-run config set features.private_sync on   # global flags go first
+cwm config get display.default_tab
+```
+
+### `cwm mode`
+
+```text
+cwm mode show [--json] | set capture|isolated [--dry-run] [--yes]
+```
+
+*v0.8.* `show` prints the mode and the resolved workspace root,
+`.claude.json`, credentials and `CLAUDE_CONFIG_DIR`, with `~`. `set` runs a
+migration to the other root: the plan first, then backup, apply, verify,
+record. See [Capture vs. Isolated](Capture-vs-Isolated).
+
+### `cwm migrate`
+
+```text
+cwm migrate [--dry-run] [--to capture|isolated] [--yes] [--json]
+cwm migrate rollback [<id>] [--yes]
+cwm migrate list [--json]
+```
+
+*v0.8.* Moves a v0.7.x layout, an existing `~/.claude` or the other mode's
+root into the workspace root of the target mode: backup (sha256 manifest),
+plan, apply, verify, record. Nothing is deleted; `rollback` restores the
+backup byte for byte. See [Migration](Migration).
+
+### `cwm conflicts`
+
+```text
+cwm conflicts [--json] | resolve <file> current|merge|<copy>
+```
+
+*v0.8.* Lists Syncthing conflict copies of synced text files (`CLAUDE.md`,
+`settings.json`, …) and settles one: keep the `current` file, `merge` both
+(text only), or take a named conflict copy. The losing version goes to
+`~/.cwm/backups/`. `history.jsonl` copies are merged by the agent on its own.
+
 ## Health & info
 
 ### `cwm doctor`
 
 ```text
-cwm doctor [--net] [--json]
+cwm doctor [--net] [--json] [--fix]
 ```
 
 Local health checks with `ok:` / `warn:` / `FAIL:` lines and a summary. `--net`
-adds an SSH probe to `git@github.com`. Every check is explained in
+adds an SSH probe to `git@github.com`. `--fix` (*v0.8*) first runs one agent
+maintenance pass (`.stignore`, history merge, login-only dir links, MCP
+bridge, hooks, session mirroring) and saves or restores the default
+account's login between the vault and the live location; then it runs the
+checks. The exit code is unchanged: `1` when a check fails. Every check is explained in
 [Troubleshooting](Troubleshooting). From v0.6.1 the `claude-binary` check
 names the exact `claude` file cwm uses and how it was found
 (`$CWM_CLAUDE`, `config.toml claude_path`, `PATH`, or a well-known install
@@ -371,9 +482,11 @@ Builds from source print `dev` for version and commit.
 cwm hook session-start | session-end
 ```
 
-Called by Claude Code through the generated `settings.json` in each launch
-folder, not by hand. `session-start` records the repo in `repos.tsv`;
-`session-end` runs the WIP push. Hooks always exit 0.
+Called by Claude Code through cwm's entries in the workspace `settings.json`
+(merged idempotently while `features.hooks` is on), not by hand.
+`session-start` records the repo in `repos.tsv` and, *v0.8*, the session's
+repo for cross-device resume; `session-end` runs the WIP push unless
+`features.handoff_push` is off. Hooks always exit 0.
 
 ## JSON output
 
@@ -388,6 +501,10 @@ Views share one data layer with the dashboard API, so the JSON matches the
 | `cwm wip dirty --json` | array of dirty repos |
 | `cwm account list --json` | array of accounts (identity only) |
 | `cwm stats --json` | one object, the `/api/stats` body (*v0.7.1*) |
+| `cwm config list --json` | array of settings (*v0.8*) |
+| `cwm mode show --json` | the mode and resolved paths (*v0.8*) |
+| `cwm migrate --dry-run --json` | the migration plan (*v0.8*) |
+| `cwm conflicts --json` | conflict copies (*v0.8*) |
 | `cwm doctor --json` | array of `{"name","status","detail","lines"?}`, status `ok`/`warn`/`fail`; exit code still 1 if any check fails |
 
 ## Environment variables
@@ -416,11 +533,12 @@ Windows, exits with Claude Code's exit code).
 A repo can't be named after a cwm command:
 
 ```text
-init import open list wip doctor account mcp hook version help statusline gui pair devices sessions agent service dashboard debug stats
+init import open list wip doctor account mcp hook version help statusline gui pair devices sessions agent service dashboard debug stats config mode run conflicts migrate
 ```
 
 `debug` is reserved from v0.6.1 and `stats` from v0.7.1: a repo named `debug`
-or `stats` opens with `cwm open debug` / `cwm open stats`.
+or `stats` opens with `cwm open debug` / `cwm open stats`. `config`, `mode`,
+`run`, `conflicts` and `migrate` are reserved from v0.8.
 
 ## Legacy: the v0.1 bash kit
 

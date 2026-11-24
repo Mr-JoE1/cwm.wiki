@@ -29,16 +29,25 @@ The installer opens it for you, and with autostart it opens at every login
 ## Step 1 · Initialize
 
 **Initialize workspace** runs the same code as `cwm init` (the plain,
-non-interactive path: no account login, no migration). It creates:
+non-interactive path: no account login, no migration). *v0.8:* it records
+capture mode, so `~/.claude` is the workspace root, and writes its
+`.stignore`. If `~/.claude` already exists it is **adopted in place**:
+nothing moves, and the current Claude login is saved in the vault as the
+account `default`, so the wizard can skip **Add account**. It creates:
 
 ```text
+~/.claude/             the workspace root (capture mode): projects/, skills/, … , .stignore
 ~/.cwm/
-├── config.toml        accounts, default account, link mode
-├── workspace/         your synced content (projects/, skills/, … , .stignore)
-├── accounts/          logins (mode 0700)
-├── launch/            per-account launch folders (mode 0700)
-├── backups/  state/  logs/
+├── config.toml        mode, [sync], [features], [display], accounts, default account
+├── accounts/          the credential vault, one folder per login (mode 0700)
+├── backups/           copies made before migrations, switches and removals
+├── state/  logs/
 ```
+
+In isolated mode the workspace root is `~/.cwm/workspace` instead
+([Capture vs. Isolated](Capture-vs-Isolated)). A cwm v0.7 layout is not
+changed by the wizard; the dashboard shows a migration banner instead
+([Migration](Migration)).
 
 It's safe to run again: existing data is kept. Afterwards the wizard shows the
 health checks (the same ones as `cwm doctor`, see [Troubleshooting](Troubleshooting)).
@@ -50,8 +59,8 @@ letters, digits and dashes, 1–32 characters, starting with a letter or digit,
 and not all digits.
 
 **Add account** opens a **terminal window** running `cwm account add <name>`.
-That runs `claude auth login` with the new account's folder as its config
-folder. Finish the Claude login there. The page checks every two seconds and
+That runs `claude auth login` with the new account's vault folder as its
+config folder; an existing live login is never logged out. Finish the Claude login there. The page checks every two seconds and
 moves on by itself when the account appears.
 
 | OS | Terminal that opens |

@@ -19,15 +19,22 @@
 cwm is a single, dependency-free binary for Linux, Windows and macOS. It turns
 your Claude Code setup into a **private workspace** that you own:
 
-- **Workspace first.** Your sessions, memory, skills, agents, commands and MCP
-  servers live in one folder (`~/.cwm/workspace`), separate from any login.
-- **Accounts plug in.** Claude logins are attached to the workspace. Add or
-  switch accounts and your history stays the same.
+- **One workspace.** Your sessions, memory, skills, agents, commands and MCP
+  servers live in one folder per machine, shared by every login. By default
+  (capture mode, *v0.8*) that folder is `~/.claude` itself, so every Claude
+  Code run on the machine is in it: plain `claude`, the IDE extensions, the
+  desktop app. Isolated mode keeps it in `~/.cwm/workspace` instead
+  ([Capture vs. Isolated](Capture-vs-Isolated)).
+- **Accounts are logins.** Claude logins are kept in a local credential
+  vault. Switching the default account swaps the login and nothing else; a
+  second account can run beside it on the same sessions.
 - **Devices stay in sync.** The workspace syncs peer-to-peer between your own
   machines through [Syncthing](https://syncthing.net), with no cloud service
-  in between. Sessions resume on another OS, and repos clone on demand.
+  in between, from an allow-list of items. Credentials never sync. Sessions
+  resume on another OS or path, and repos clone on demand.
 - **A dashboard that is always there.** A small per-user agent serves a local
-  web dashboard (sessions, projects, devices, WIP, health) on `127.0.0.1`.
+  web dashboard (sessions, projects, devices, handoff, health, accounts,
+  stats, settings) on `127.0.0.1`.
 
 cwm is local-only and sends no telemetry. It is an unofficial community tool,
 and is not affiliated with Anthropic.
@@ -85,12 +92,6 @@ Per user, with no sudo and no admin rights. Every download is checked against
 the release's `checksums.txt`. Details, options and manual downloads:
 [Installation](Installation).
 
-> [!IMPORTANT]
-> The one-line installers ship with **v0.6.0**, which is merged on `main` but
-> not tagged yet. Until then, use `go install github.com/Mr-JoE1/cwm/cmd/cwm@main`
-> (Go ≥ 1.25) or a [v0.5.0 download](https://github.com/Mr-JoE1/cwm/releases/tag/v0.5.0).
-> See [Installation](Installation) for both.
-
 <p align="center">
   <img alt="The cwm dashboard, sessions tab (dark theme): the tmux-style tab bar, sessions grouped by day with resume buttons, and the statusline" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-sessions-dark-1440.png" width="100%">
 </p>
@@ -101,8 +102,9 @@ the release's `checksums.txt`. Details, options and manual downloads:
 |---|---|
 | v0.5 | Released: web dashboard, setup wizard, `.deb` packages |
 | **v0.6.x** | Released (`v0.6.0` – `v0.6.2`): one-line install, always-on agent, autostart, macOS builds, the v0.7 cyber UI, the Accounts tab |
-| **v0.7.1** | Done: stats and an activity heatmap ([Statistics](Statistics)) |
-| v0.8 | Next: everything in the browser, with an in-dashboard terminal |
+| **v0.7.x** | Released (`v0.7.1`, `v0.7.2`): stats and an activity heatmap ([Statistics](Statistics)), the tmux-style UI refresh |
+| **v0.8** | In progress: one workspace. Capture mode, the credential vault, parallel accounts, the allow-list sync, cross-device resume, `cwm migrate`, the Settings tab |
+| v0.9 | Next: the in-dashboard terminal |
 | v1.0 | Planned: launch |
 
 Full details: [Roadmap](Roadmap).

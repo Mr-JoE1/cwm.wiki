@@ -13,14 +13,17 @@ No. It's an independent, MIT-licensed community tool, not affiliated with or
 endorsed by Anthropic.
 
 **Does cwm replace Claude Code?**
-No. It launches Claude Code for you, with the right config folder and a stable
-session folder name. You still need Claude Code installed (≥ 2.1.234).
+No. You still need Claude Code installed (≥ 2.1.234). *Since v0.8*, in capture
+mode (the default) you don't even need cwm to launch it: plain `claude`, the
+IDE extensions and the desktop app all work in the workspace, because the
+workspace is `~/.claude`. cwm adds the vault, sync, resume across devices and
+the dashboard. See [Capture vs. Isolated](Capture-vs-Isolated).
 
 **Which platforms are supported?**
 Linux, Windows and macOS on amd64 and arm64. macOS builds start with v0.6.0.
 Some parts haven't been verified on real Windows and macOS hardware yet
-(autostart, opening a terminal window from the dashboard). See the
-[Roadmap](Roadmap).
+(autostart, opening a terminal window from the dashboard, and *v0.8*'s
+account switching through the macOS Keychain). See the [Roadmap](Roadmap).
 
 **Does it cost anything?**
 No. cwm is free and open source. It doesn't change how your Claude accounts are
@@ -34,12 +37,23 @@ cross-OS resume, the session browser and the dashboard.
 
 **What happens to my sessions when I switch accounts?**
 Nothing. Sessions belong to the workspace, not to an account. Every account sees
-the same history. See [Accounts](Accounts).
+the same history. *v0.8:* `cwm account use` saves the current login into the
+vault and swaps the other one in; only the login changes. See [Accounts](Accounts).
+
+**Can I use two accounts at the same time?**
+Yes, *since v0.8*: `cwm run --account work` starts a second account beside the
+default one. It writes its sessions into the same workspace. See
+[Accounts → Run two accounts at once](Accounts#run-two-accounts-at-once).
+
+**Do claude.ai connectors sync?**
+No. They are set up in your Claude account and live in Anthropic's cloud; they
+follow the account, not your devices. cwm syncs only local files, and MCP
+servers through `mcp.json` ([MCP Servers](MCP-Servers)).
 
 **Can I manage accounts from the dashboard?**
 Yes, since v0.6.2: the **Accounts** tab adds accounts, shows whether each one is
-logged in, retries a failed login, switches the default and removes accounts
-(always with a backup first). The login itself still happens in a terminal
+logged in, retries a failed login, switches the default, runs an account in
+parallel (*v0.8*) and removes accounts (always with a backup first). The login itself still happens in a terminal
 window, because `claude auth login` is interactive. See
 [Accounts](Accounts#the-accounts-tab).
 
@@ -50,8 +64,9 @@ path that fails. `cwm doctor` shows what was cleared and why. See
 [Troubleshooting](Troubleshooting#a-stale-or-wrong-claude-binary).
 
 **Do my credentials sync to my other devices?**
-Never. Account folders live outside the synced folder. Log in once per device
-for each account you use there.
+Never. The sync is an allow-list that never includes `.credentials.json`,
+`.claude.json` or the vault in `~/.cwm/accounts`. Log in once per device for
+each account you use there.
 
 **Does cwm send any data anywhere?**
 No telemetry and no cloud. Sync is peer-to-peer between your devices. Usage
@@ -73,9 +88,12 @@ up as *unattributed*; cwm never guesses. See
 [Statistics → Accounts](Statistics#accounts).
 
 **Can I keep using my existing `~/.claude` setup?**
-Yes. `cwm import` copies it into the workspace without modifying the original.
-Sessions you start with plain `claude` keep working on that machine, but they
-won't be pinned for cross-device resume.
+Yes. *Since v0.8*, `cwm init` adopts it in place: in capture mode `~/.claude`
+is the workspace, nothing moves, and its login is saved as the account
+`default`. Sessions from plain `claude` are captured and resume on your other
+devices through path mirroring. Prefer to leave `~/.claude` alone? Use
+isolated mode ([Capture vs. Isolated](Capture-vs-Isolated)). Coming from cwm
+v0.7: [Migration](Migration).
 
 **Can I keep separate workspaces, for example work and personal?**
 Locally, yes: point `CWM_HOME` at a different folder for each one (for example
@@ -102,9 +120,10 @@ Deletions sync, but Syncthing keeps old versions for 30 days in `.stversions/`
 on the other devices. See [Device Sync](Device-Sync#versioning-and-deletions).
 
 **Can two devices work on the same session at the same time?**
-Avoid it. Session files are append-only transcripts. Two devices writing the
-same session at once can produce a Syncthing conflict copy. Different sessions
-on different devices are fine.
+Avoid it. Session files are append-only transcripts. A session continued on two
+devices before they synced splits: cwm keeps both copies, the Health tab warns
+(*diverged-sessions*), and resume uses the newest. Different sessions on
+different devices are fine.
 
 ## Dashboard
 
@@ -114,12 +133,13 @@ No. It binds to `127.0.0.1` by default. Exposing it takes an explicit
 [Auto-Start & Service](Auto-Start-and-Service#exposing-the-dashboard-on-a-network-advanced).
 
 **Why does Resume open a separate terminal window?**
-Claude Code is an interactive terminal app. Until v0.8 adds a terminal inside
-the dashboard, cwm opens a real terminal for it. On a headless machine you get
+Claude Code is an interactive terminal app. Until a terminal inside the
+dashboard arrives (planned for v0.9), cwm opens a real terminal for it. On a headless machine you get
 the command to copy instead.
 
 **Can I turn off the browser opening at login?**
-Yes: `cwm service install --no-open`. To remove autostart completely, run
+Yes: `cwm config set features.open_dashboard_at_login off` (or the Settings
+tab, *v0.8*), or `cwm service install --no-open`. To remove autostart completely, run
 `cwm service uninstall`.
 
 **cwm says Claude Code isn't installed, but it is.**

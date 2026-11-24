@@ -1,6 +1,6 @@
 How cwm is put together: one Go codebase that ships a CLI, an always-on dashboard agent and per-user autostart, all on top of a single data layer. The direction is set by [docs/ARCH-V2.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/ARCH-V2.md) ("install once, it just runs"); this page describes what is on `main` today and marks what is still planned.
 
-**On this page:** [Big picture](#big-picture) · [The workspace / account / launch split](#the-workspace--account--launch-split) · [Launch data flow](#launch-data-flow) · [Hooks and WIP handoff](#hooks-and-wip-handoff) · [Device sync](#device-sync) · [One data layer](#one-data-layer) · [Agent, service and cwmd](#agent-service-and-cwmd) · [Packages](#packages)
+**On this page:** [Big picture](#big-picture) · [One workspace, accounts as logins](#one-workspace-accounts-as-logins) · [Launch data flow](#launch-data-flow) · [Hooks and WIP handoff](#hooks-and-wip-handoff) · [Device sync](#device-sync) · [One data layer](#one-data-layer) · [Agent, service and cwmd](#agent-service-and-cwmd) · [Packages](#packages)
 
 ## Big picture
 
@@ -15,21 +15,22 @@ The ARCH-V2 target architecture. Everything except `internal/webterm` exists on 
                  │                   persistent token, single-instance lock          │
                  │ internal/service  autostart per OS (systemd-user / schtasks /     │
                  │                   LaunchAgent) + "open browser at login"          │
-                 │ internal/webterm  (v0.8) PTY ⇄ WebSocket terminal in dashboard    │
+                 │ internal/webterm  (v0.9) PTY ⇄ WebSocket terminal in dashboard    │
                  │ internal/gui/web  cyber UI: tokens, themes, canvas bg, logo       │
                  │ existing: status, sessions, accounts, workspace, syncengine, …    │
                  └───────────────────────────────────────────────────────────────────┘
 ```
 
 > [!NOTE]
-> **Planned:** `internal/webterm` (in-dashboard terminal, v0.8, D30/D47). See [Roadmap](Roadmap). `internal/stats` (v0.7.1, D48, D60–D64) is done.
+> **Planned:** `internal/webterm` (in-dashboard terminal, moved to v0.9 by the v0.8 spec, D30/D47). See [Roadmap](Roadmap). `internal/stats` (v0.7.1, D48, D60–D64) is done.
 
 Design principles that shape every package:
 
 | Principle | Decision |
 |---|---|
-| Workspace first, accounts are pluggable logins | D10, D11 |
-| Same session folder on every OS via name pinning | D3 |
+| One workspace per machine; accounts are logins in a vault (*v0.8*) | D10, D76, D79, D80 (D11 superseded) |
+| One root resolver for every path Claude Code reads (*v0.8*) | D77 |
+| Same session on every OS: path mirroring (capture) or name pinning (isolated) | D3, D86, D91 |
 | Peer-to-peer sync only, no cloud service | D6, D16–D18 |
 | One data layer for CLI `--json` and the dashboard API | D26 |
 | Dashboard = stdlib `net/http` + `embed`, no build step | D7, D23 |
@@ -37,27 +38,52 @@ Design principles that shape every package:
 | Per-user install and autostart, no admin | D34, D37 |
 | Minimal dependencies (BurntSushi/toml only) | D30 |
 
-## The workspace / account / launch split
+## One workspace, accounts as logins
 
-Decision **D11**: the workspace is the primary object, accounts attach to it.
+*v0.8* (D76–D80, superseding the per-account launch dirs of D11): there is one
+workspace per machine, and an account is only a login.
 
 ```
+capture mode (default)                     isolated mode
+~/.claude/        ← workspace root         ~/.cwm/workspace/  ← workspace root
+~/.claude.json    ← default's identity     (its .claude.json and .credentials.json inside)
+
 ~/.cwm/                    ($CWM_HOME overrides; %USERPROFILE%\.cwm on Windows)
-├── config.toml            version, default_account, link_mode, account tables
-├── server.toml            agent token + last port (0600)          ← per machine
-├── workspace/             sessions, memory, skills, agents, commands, CLAUDE.md,
-│                          repos.tsv, mcp.json, .stignore           ← synced (Syncthing)
-├── accounts/<name>/       .credentials.json + .claude.json         ← per machine, never synced
-├── launch/<account>/      assembled at launch: workspace items linked in,
-│                          that account's credentials copied in     ← CLAUDE_CONFIG_DIR
+├── config.toml            mode, [sync], [features], [display], accounts, default_account
+├── server.toml            agent token + last port (0600)                 ← per machine
+├── accounts/<name>/       vault entry: .credentials.json + identity keys  ← never synced
+│                          + links to the workspace for a parallel run (login-only dir)
 ├── backups/  state/  logs/
 ```
 
-- **workspace/** is the only Syncthing folder (folder ID `cwm-workspace`, D18). Its `.stignore` (written by `cwm init`) keeps machine-local clutter out of sync: `settings.json`, `settings.local.json`, caches, `debug`, `telemetry`, `statsig`, `shell-snapshots`, `todos`, `logs`, OS junk and more.
-- **accounts/** sits outside the synced folder, so credentials cannot sync.
-- **launch/&lt;account&gt;/** is rebuilt from the workspace plus one account's credentials. Items are linked with the mode probed at `cwm init` (`link_mode = auto|symlink|junction|copy`, D14). Credentials are copied, never linked. The generated `settings.json` wires the hooks with an absolute path to the `cwm` binary (D15).
-
-Every account attached to a workspace sees the same sessions, memory and skills. Isolation comes from separate workspaces, not from per-item sharing.
+- **One root resolver** (`internal/claudepaths`, D77). `Root(mode)` is
+  `~/.claude` or `~/.cwm/workspace`; `Live(mode, account)` returns the
+  account's config dir, `.claude.json`, credentials and the
+  `CLAUDE_CONFIG_DIR` value a launch sets (none for the default account in
+  capture mode). Stats, sessions, list, open, handoff, doctor, the MCP bridge,
+  Syncthing and the dashboard all resolve paths through it.
+- **The workspace root is the only Syncthing folder** (folder ID
+  `cwm-workspace`, D18). Its `.stignore` is an allow-list generated from
+  `[sync]` (D81); everything not allowed stays local, credentials and
+  `.claude.json` included.
+- **The vault** (`internal/accounts`, D79). `cwm account use` saves the live
+  login back into the old default's entry, backs up the live files, writes
+  the new credentials and merges only the identity keys (`IdentityKeys`) into
+  the live `.claude.json`. On macOS the credentials are Keychain items behind
+  a `CredStore` interface (`security` CLI; tested with a fake, untested on
+  Mac hardware).
+- **Login-only dirs** (`internal/workspace`, D80). A non-default account runs
+  with `CLAUDE_CONFIG_DIR=~/.cwm/accounts/<name>`, which holds its login, its
+  own `.claude.json` and links to every shared item (symlinks; junctions for
+  Windows dirs; symlink, else hard link with re-verify and merge-back for
+  Windows files; `link_mode`).
+- **Upkeep** (`internal/upkeep`, D89). One pass keeps a workspace
+  consistent: the `.stignore`, the `history.jsonl` conflict merge (D87), the
+  login-only dir links, the MCP bridge (3-way merge of `mcp.json` into every
+  live `.claude.json`, D82), cwm's hooks in `settings.json`, and path
+  mirroring (D91). The agent runs it on its tick, every launch runs
+  `BeforeLaunch`, and `cwm doctor --fix` runs it once. It never runs on a
+  pre-v0.8 config: `cwm migrate` (`internal/migrate`, D83/D90) comes first.
 
 ## Launch data flow
 
@@ -66,35 +92,36 @@ Every account attached to a workspace sees the same sessions, memory and skills.
 ```
 cwm open alpha
   │
-  ├─ 1. resolve the workspace       ~/.cwm/workspace must exist (else: run `cwm init` / pair)
-  ├─ 2. look up the manifest        workspace/repos.tsv  →  alpha <TAB> git@github.com:you/alpha.git
+  ├─ 1. resolve the workspace       claudepaths: the mode's root must exist (else: run `cwm init` / pair)
+  ├─ 2. look up the manifest        repos.tsv  →  alpha <TAB> git@github.com:you/alpha.git
   ├─ 3. clone on demand             ~/repos/alpha missing?  git clone <url>   ($CWM_REPOS_ROOT overrides ~/repos)
   ├─ 4. sync hints                  git fetch; print origin/sync/<host> branches ahead of HEAD
-  ├─ 5. pick the config dir         launch/<account>  (--account, else default_account)
-  ├─ 6. export                      CLAUDE_CONFIG_DIR=<launch dir>
-  │                                 CLAUDE_CODE_PROJECT_DIR_NAME=alpha      ← cross-OS pinning (D3)
-  └─ 7. exec claude                 [--mcp-config workspace/mcp.json] [--continue | --resume <id>] [extra args]
+  ├─ 5. upkeep.BeforeLaunch         login-only dir links, MCP bridge, hooks
+  ├─ 6. environment                 CLAUDE_CONFIG_DIR: unset (default, capture) | the root (default, isolated)
+  │                                                    | ~/.cwm/accounts/<name> (any other account)
+  │                                 CLAUDE_CODE_PROJECT_DIR_NAME=alpha      ← pinning (D3; ignored without CLAUDE_CONFIG_DIR, D86)
+  └─ 7. exec claude                 [--mcp-config mcp.json, only if the bridge failed] [--continue | --resume <id>] [extra args]
 ```
 
-- **Name pinning (D3).** Claude Code normally names session folders after the absolute project path (`-home-me-repos-alpha` on Linux, `C--Users-me-repos-alpha` on Windows). Pinning `CLAUDE_CODE_PROJECT_DIR_NAME` (Claude Code ≥ 2.1.234) makes every OS write to `projects/alpha/`.
-- **Modes.** `new` = plain `claude`, `last` = `claude --continue`, no mode = `claude --resume` (picker). Resuming a specific session is the D20 passthrough `cwm open <project> new --resume <id>`, which the session browser and the dashboard's Resume button both use.
-- **MCP (D13).** If `workspace/mcp.json` is non-empty, `--mcp-config <abs path>` is prepended. The account's `.claude.json` is never rewritten.
+- **Session identity across machines.** Claude Code names session folders after the absolute project path (`-home-me-repos-alpha` on Linux, `C--Users-me-repos-alpha` on Windows). In isolated mode and for parallel accounts the pin makes every OS write to `projects/alpha/`. In capture mode the pin is ignored, so `internal/pathmirror` (D91/D92) copies each session under the folder name the local clone of the same git remote produces, rewriting `cwd`, with a content-based prefix rule; `cwm sessions resume <id>` materialises and launches.
+- **Modes.** `new` = plain `claude`, `last` = `claude --continue`, no mode = `claude --resume` (picker). Resuming a specific session is the D20 passthrough `cwm open <project> new --resume <id>`, or `cwm sessions resume <id>` in capture mode.
+- **`cwm run [--account <name>]`** starts `claude` in the current directory with the same environment rules.
 - **Process model.** On Unix the launcher replaces itself with `claude` (exec). On Windows it runs `claude` as a child on the same console and propagates the exit code.
 
 ## Hooks and WIP handoff
 
-The generated `settings.json` runs `<cwm> hook session-start` and `<cwm> hook session-end` (`internal/wip`, D15). Hooks always exit 0 (D5), and failures go to `logs/wip.log`.
+*v0.8:* cwm merges two entries into the workspace `settings.json`, identified by their command strings: the bare `cwm hook session-start` and `cwm hook session-end` (D89), so they work on every OS with `cwm` on `PATH` (`internal/wip` runs them). Every other key and hook is kept; `features.hooks = off` removes them; with `sync.settings = off` each machine keeps its own `settings.json` and still gets the hooks. Hooks always exit 0 (D5), and failures go to `logs/wip.log`.
 
 | Hook | What it does |
 |---|---|
-| `SessionStart` | records `name<TAB>origin-url` of the current repo in `workspace/repos.tsv` (D4) |
-| `SessionEnd` | if the tree is dirty, commits everything and pushes **non-force** to `sync/<sanitized-hostname>` on origin (D5) |
+| `SessionStart` | records `name<TAB>origin-url` of the current repo in `repos.tsv` (D4) and, *v0.8*, `<session id><TAB><remote>` in `session-repos/<host>.tsv` plus the local clone path in `~/.cwm/state/repo-paths.json` (D92) |
+| `SessionEnd` | if the tree is dirty, commits everything and pushes **non-force** to `sync/<sanitized-hostname>` on origin (D5); skipped with `features.handoff_push = off` |
 
 `cwm wip` runs the push on demand, `cwm wip status` lists `sync/*` branches, and `cwm wip dirty` scans only the local repos root (D21).
 
 ## Device sync
 
-`internal/syncthing` discovers a running Syncthing from its `config.xml` (or `CWM_SYNCTHING_URL` / `CWM_SYNCTHING_API_KEY`) and talks to its REST API. `internal/syncengine` implements pairing: add the peer device, share the `cwm-workspace` folder, set staggered versioning for 30 days (D16). cwm never supervises the daemon (D17). `cwm pair --start` spawns one detached `syncthing serve --no-browser` when none runs.
+`internal/syncthing` discovers a running Syncthing from its `config.xml` (or `CWM_SYNCTHING_URL` / `CWM_SYNCTHING_API_KEY`) and talks to its REST API. `internal/syncengine` implements pairing: add the peer device, share the `cwm-workspace` folder (path = the mode's workspace root; a mode switch re-points it), set staggered versioning for 30 days (D16). *v0.8:* `features.private_sync` turns global discovery and relays off, and `cwm pair <id> --address` sets static addresses (D88). cwm never supervises the daemon (D17). `cwm pair --start` spawns one detached `syncthing serve --no-browser` when none runs.
 
 ## One data layer
 
@@ -120,7 +147,7 @@ second launch / cwm dashboard ──▶ GET /api/agent with the token ──▶ 
 
 - **`cwm gui`** is the same agent in the foreground with the browser opened. It refuses `--bind`.
 - **`cwmd.exe`** (D35, Windows only) is `cmd/cwmd` linked with `-H=windowsgui`. It runs the sibling `cwm.exe` with a hidden console (`CREATE_NO_WINDOW`) so child processes (git, syncthing, `claude --version`) never flash windows. Output goes to `logs/agent.log`, and failures show a message box. Double-clicking `cwm.exe` from Explorer runs `cwm dashboard` instead of flashing the help.
-- **Terminal windows (D27/D36).** Interactive work (Claude login, `claude` itself) runs in a real terminal opened by `internal/gui/term` from an argv array, never a shell string. v0.8 replaces this with the in-dashboard terminal (D47).
+- **Terminal windows (D27/D36).** Interactive work (Claude login, `claude` itself) runs in a real terminal opened by `internal/gui/term` from an argv array, never a shell string. The in-dashboard terminal (D47) moved to v0.9.
 
 > [!IMPORTANT]
 > Autostart on real Windows and macOS hardware, and real desktop terminal windows opened from the dashboard, are **not yet verified**. All checks so far ran in CI, headless, or with fake launchers and runners. See [Roadmap](Roadmap#open-verification-items).
@@ -132,20 +159,24 @@ second launch / cwm dashboard ──▶ GET /api/agent with the token ──▶ 
 | `cmd/cwm` | CLI entry point (calls `cli.Run`; double-click from Explorer runs `dashboard`) |
 | `cmd/cwmd` | windowless Windows agent entry (D35) |
 | `internal/cli` | argument parsing, global flags, single-dash rewriting (D38), command dispatch |
-| `internal/config` | `config.toml` load/save, account CRUD |
+| `internal/config` | `config.toml` load/save, account CRUD; *v0.8* mode, `[sync]`, `[features]`, `[display]`, the key registry behind `cwm config` |
+| `internal/claudepaths` | *v0.8.* the one root resolver: workspace root per mode, live `.claude.json` / credentials / `CLAUDE_CONFIG_DIR` per account (D77) |
 | `internal/storage` | cwm home layout, atomic writes, backups, Claude binary/version helpers |
-| `internal/workspace` | `cwm init`, `.stignore`, launch-dir assembly, link modes, migration/import |
-| `internal/accounts` | `cwm account add/list/use/remove`, login identity extraction |
-| `internal/launcher` | `cwm open`: manifest lookup, clone on demand, name pinning, exec `claude` |
+| `internal/workspace` | `cwm init`, the allow-list `.stignore`, login-only dirs and link modes, hooks merge, conflict detection and resolution, import |
+| `internal/accounts` | `cwm account add/login/list/use/remove`, the credential vault and save-back-then-swap switch, Keychain store, login state, identity extraction |
+| `internal/launcher` | `cwm open` / `cwm run`: manifest lookup, clone on demand, account environment, name pinning, exec `claude` |
+| `internal/migrate` | *v0.8.* `cwm migrate`: backup with sha256 manifest, plan, apply, verify, record, rollback, adopt-in-place first run (D83/D90) |
+| `internal/pathmirror` | *v0.8.* cross-device resume: Claude Code's folder-name algorithm, repo identity, prefix-rule materialise, tick mirroring (D91/D92) |
+| `internal/upkeep` | *v0.8.* one maintenance pass (agent tick, before every launch, `cwm doctor --fix`, D89) |
 | `internal/manifest` | `repos.tsv` read/write |
 | `internal/sessions` | session discovery from `projects/*/<uuid>.jsonl` (D19) |
 | `internal/wip` | SessionStart/SessionEnd hook logic, `sync/<host>` pushes |
-| `internal/mcp` | workspace `mcp.json` management (D13) |
+| `internal/mcp` | workspace `mcp.json` management (D13) and the 3-way MCP bridge into every live `.claude.json` (D82) |
 | `internal/syncthing` | Syncthing discovery and REST client (D17) |
 | `internal/syncengine` | pairing, folder sharing, versioning, detached `--start` |
 | `internal/status` | the one data layer (D26) |
 | `internal/stats` | *v0.7.1.* usage stats from the transcripts: incremental scan + cache, dedupe, aggregation, price table (D60–D64) |
-| `internal/doctor` | the 12 health checks, text + JSON |
+| `internal/doctor` | the health checks (v0.8 adds `claude-reads-from`, `migration`, `stignore`, `conflicts`, `mcp-bridge`, `cwm-hooks`, `vault`, `unknown-items`, `diverged-sessions`), text + JSON |
 | `internal/gui` | dashboard HTTP server, auth, actions, SSE, `/login`, `/healthz` |
 | `internal/gui/term` | terminal launcher per OS (argv only) |
 | `internal/gui/web` | embedded frontend: HTML/CSS/vanilla JS, no build step |

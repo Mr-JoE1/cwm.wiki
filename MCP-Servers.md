@@ -3,11 +3,31 @@ every account, on every paired device.
 
 ## How it works
 
-cwm keeps MCP servers in the workspace file **`~/.cwm/workspace/mcp.json`**.
-Because it lives in the workspace, it syncs to your other devices
-([Device Sync](Device-Sync)). Every time cwm launches Claude Code, it adds
-`--mcp-config <path to mcp.json>`, as long as the file isn't empty. cwm never
-rewrites an account's own `.claude.json`.
+cwm keeps MCP servers in **`mcp.json` in the workspace root**: `~/.claude/mcp.json`
+in capture mode, `~/.cwm/workspace/mcp.json` in isolated mode
+([Capture vs. Isolated](Capture-vs-Isolated)). It syncs to your other devices
+with `sync.mcp` ([Device Sync](Device-Sync)).
+
+*v0.8: the MCP bridge.* Claude Code reads user-scope servers from
+`.claude.json`, so cwm keeps the `mcpServers` of **every live `.claude.json`**
+on the machine equal to `mcp.json`: the default account's (`~/.claude.json`
+in capture mode) and the one in each parallel account's login-only dir. The
+agent does it on every tick, and every cwm launch does it first.
+
+- It is a **3-way merge** against the last synced state (kept in
+  `~/.cwm/state/`, never synced), so changes flow both ways: a server
+  removed from `mcp.json` leaves every `.claude.json`, and a server you add
+  with `claude mcp add --scope user` is written back to `mcp.json` and so
+  reaches your other devices and accounts.
+- When both sides changed the same server differently, `mcp.json` wins and
+  the conflict is logged.
+- No other key of `.claude.json` is ever touched.
+- Plain `claude`, the IDE extensions and the desktop app see the servers too,
+  not only sessions started through cwm. cwm passes `--mcp-config` only as a
+  fallback, when it could not update the account's `.claude.json`.
+
+The Health check **mcp-bridge** says when a `.claude.json` lacks the
+workspace servers; `cwm doctor --fix` syncs them now.
 
 ## Add a server
 
@@ -78,7 +98,7 @@ cwm mcp remove fetch
 ## The file format
 
 `mcp.json` uses the standard `mcpServers` shape that `claude --mcp-config`
-reads:
+and `.claude.json` use:
 
 ```json
 {
@@ -131,10 +151,12 @@ edit may reorder keys, but nothing is dropped. (Before v0.7.1, cwm kept only
   `--header` values are stored in it as plain text. Don't put API keys there
   (or in `args`) unless you are fine with them on every paired device. Prefer a
   server that reads its key from your shell environment or its own config.
-- Servers you add with `claude mcp add` inside a session are stored in that
-  account's own config. They stay per account and per machine, and cwm leaves
-  them alone.
-- MCP management in the dashboard is planned for v0.8 ([Roadmap](Roadmap)).
+- Servers you add with `claude mcp add --scope user` are picked up into
+  `mcp.json` (*v0.8*). Servers added with `--scope project` (a `.mcp.json` in
+  the repo) or `--scope local` stay with that project, and cwm leaves them
+  alone.
+- claude.ai connectors are configured in your Claude account, in Anthropic's
+  cloud. They follow the account, not `mcp.json`, and cwm doesn't sync them.
 
 ---
 

@@ -31,10 +31,18 @@ bottom.
 </p>
 
 - **Tab bar:** `[cwm] 1:sessions 2:projects 3:devices 4:handoff 5:health
-  6:accounts 7:stats`. The active tab is marked with a `*`. Press the number
-  keys `1`–`7` to switch, or the `←` `→` arrow keys while a tab has focus. On a
+  6:accounts 7:stats 8:settings` (*settings since v0.8*). The active tab is
+  marked with a `*`. Press the number keys `1`–`8` to switch, or the `←` `→` arrow keys while a tab has focus. On a
   narrow window the bar scrolls sideways and keeps the active tab in view. The
   `❯ ctrl k` button at the right opens the [command palette](#command-palette).
+- **Hidden tabs** (*v0.8*): tabs listed in `display.hidden_tabs` are left
+  out of the bar, the number keys, the palette and the phone's "more" sheet;
+  the Stats tab is also hidden while `features.stats` is off. The dashboard
+  opens on `display.default_tab`. Settings can't be hidden.
+- **Migration banner** (*v0.8*): while the config predates v0.8, every tab
+  shows *"cwm now captures all Claude Code activity — review migration.
+  Nothing moves until you apply it."* with a **review migration** button
+  that opens the [migration preview](#settings).
 - **Badges** appear only when something needs you: on **health**, the number
   of warnings and failures; on **accounts**, a `!` when there is no account yet
   or the default account has no login.
@@ -48,7 +56,7 @@ bottom.
   (auto follows the system) and a labelled **motion** toggle for the animated
   background. Next to them, **refresh**.
 - **Statusline** (bottom, always visible): on the left the version segment
-  (`[cwm v0.7.2]`, or `dev build <commit>` for a build without release
+  (`[cwm v0.8.0]`, or `dev build <commit>` for a build without release
   information; click it to open [About](#about-cwm)), the OS and architecture
   (`linux/amd64`), the agent uptime (`agent up 3h12m`) and the listen address
   (`127.0.0.1:47800, localhost only`; it warns with *reachable from the
@@ -60,13 +68,14 @@ bottom.
 
 | # | Tab | Shows | CLI equivalent |
 |---|---|---|---|
-| 1 | **sessions** | Every session in the workspace from every device and account, newest first: first prompt, project, git branch, message count, id, last change. *Since v0.7.2* grouped by day (*today*, *yesterday*, *this week*, then the date). Filter by project or prompt (`/`). Each row has a **resume** button; Enter on a focused row resumes it too. | `cwm sessions` |
+| 1 | **sessions** | Every session in the workspace from every device and account, newest first, each session once even when it has copies from several devices (*v0.8*): first prompt, project, git branch, message count, id, last change. *Since v0.7.2* grouped by day (*today*, *yesterday*, *this week*, then the date). Filter by project or prompt (`/`). Each row has a **resume** button; Enter on a focused row resumes it too. | `cwm sessions` |
 | 2 | **projects** | The workspace's session folders with session counts and last activity. | `cwm list` |
 | 3 | **devices** | Paired devices with their state (*online*, *syncing N%*, *offline*), address and data in and out, plus a **pair a device** form. When Syncthing is not set up, a three-step setup card instead. See [Device Sync](Device-Sync#the-devices-tab). | `cwm devices`, `cwm pair` |
 | 4 | **handoff** | *Renamed from WIP in v0.7.2.* "Work you left on another machine that is not pushed yet. Open it here to continue." Local clones with uncommitted changes: repo, number of changed files, last commit. | `cwm wip dirty` |
 | 5 | **health** | The `cwm doctor` checks as a boot log, problems first, each with a plain explanation and the command that fixes it (local checks only, no SSH probe), plus **copy debug logs** and **report a bug**. See [Troubleshooting](Troubleshooting#the-health-tab). | `cwm doctor`, `cwm debug` |
-| 6 | **accounts** | *v0.6.2.* A grid of account cards with their login state, a ⋯ menu (**log in again**, **make default**, **remove**) and a dashed **+ add account** card. See [Accounts → The Accounts tab](Accounts#the-accounts-tab). | `cwm account add/login/use/remove` |
+| 6 | **accounts** | *v0.6.2.* A grid of account cards (logins in the vault) with their login state, **running now** where it can be known, **run in parallel**, **make default**, **log in again**, **remove** and a dashed **+ add account** card. See [Accounts → The Accounts tab](Accounts#the-accounts-tab). | `cwm account …`, `cwm run --account` |
 | 7 | **stats** | *v0.7.1.* Your activity from the local transcripts: KPI cards, a 12-month heatmap, top projects, models and accounts, token kinds and a 30-day trend. See [The Stats tab](#the-stats-tab) below and [Statistics](Statistics). | `cwm stats` |
+| 8 | **settings** | *v0.8.* The workspace mode, one switch per synced item, the feature switches and the display options. See [Settings](#settings) below. | `cwm config`, `cwm mode` |
 
 Old `#wip` links and bookmarks open the **handoff** tab. The API (`/api/wip`)
 and the CLI (`cwm wip`) keep their names.
@@ -91,14 +100,60 @@ filter** button.
 ### Accounts
 
 <p align="center">
-  <img alt="Accounts tab, dark theme: account cards in a grid, the default card with an accent border and tag, and the dashed add account card" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-accounts-dark-1440.png" width="100%">
+  <img alt="Accounts tab, dark theme: account cards in a grid, the default card with an accent border and tag, run in parallel and make default buttons, and the dashed add account card" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v080-accounts-dark-1440.png" width="100%">
 </p>
 
-One card per account, the default one marked with a **default** tag and an
-accent border. Every card has a ⋯ menu with **log in again**, **make default**
-and **remove**. **Remove** opens a dialog that explains the backup and asks you
-to type the account name before **remove account** is enabled. Details:
+One card per Claude login, the default one marked with a **default** tag and
+an accent border; *since v0.8* a **running now** tag shows on Linux when a
+Claude process uses that login. The default card has **start claude**, the
+others **run in parallel** (a terminal with `cwm run --account <name>`) and
+**make default**. The ⋯ menu holds **log in again** and **remove**.
+
+**make default** asks first, and says what happens: cwm saves the current
+login back into the vault, then swaps in the new one; sessions and settings
+are shared and stay; open Claude sessions keep the old login until they are
+restarted.
+
+<p align="center">
+  <img alt="Make default confirmation, dark theme: cwm saves the current login first, sessions and settings are shared, open sessions keep the old login until restarted" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v080-accounts-switch-dark-1440.png" width="100%">
+</p>
+
+**Remove** opens a dialog that explains the backup and asks you to type the
+account name before **remove account** is enabled. Details:
 [Accounts → The Accounts tab](Accounts#the-accounts-tab).
+
+### Settings
+
+*v0.8.* Every switch here is also a command (`cwm config list`,
+`cwm config set <key> <value>`, `cwm mode set`), and both go through the same
+code, so a switch has the same effects in both places. Changes save at once,
+show a **saved** toast, and reach every open dashboard tab live, including
+changes made with `cwm config set` in a terminal.
+
+<p align="center">
+  <img alt="Settings tab, dark theme: the mode card with capture selected and the resolved paths, the sync items card with one switch per item, and the features card" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v080-settings-dark-1440.png" width="100%">
+</p>
+
+- **mode**: capture or isolated, with what it means and the resolved paths
+  (workspace root, `.claude.json`, credentials, `CLAUDE_CONFIG_DIR`).
+  Choosing the other mode never switches at once: it opens the **migration
+  preview** (sources, sessions, backup size, what is copied, merged or
+  skipped, conflicts, every step). **apply migration** runs it in the
+  background and shows the progress in a log, ending with the rollback id.
+  See [Capture vs. Isolated](Capture-vs-Isolated) and [Migration](Migration).
+- **sync items**: one switch per item of the allow-list, each with a one-line
+  consequence. Off only stops syncing (the item goes into the `.stignore`);
+  nothing is deleted. See [Device Sync](Device-Sync#what-syncs).
+- **features**: hooks, handoff push, stats, autostart, opening the dashboard
+  at login, private sync, the update check and path mirroring. **autostart**,
+  **open_dashboard_at_login** and **private_sync** change things outside cwm
+  (the per-user service, Syncthing), so the page shows what will change and
+  asks first.
+- **display**: which tabs are visible, and the tab the dashboard opens on.
+
+<p align="center">
+  <img alt="Migration preview, dark theme: the plan to switch to isolated mode with sources, session counts, backup size, plan counts and the apply migration button" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v080-settings-migrate-dark-1440.png" width="100%">
+</p>
 
 ### The Stats tab
 
@@ -155,7 +210,10 @@ within about a minute (the agent rescans at most every 60 seconds).
 
 **resume** opens a terminal window running
 `cwm open <project> new --resume <session-id>`, which is exactly what
-`cwm sessions --pick N` runs. If the repo isn't on this machine it is cloned
+`cwm sessions --pick N` runs. *Since v0.8*, in capture mode it runs
+`cwm sessions resume <session-id>` instead, which first copies a session from
+another device under this machine's folder for the repo
+([Sessions & Resume](Sessions-and-Resume)). If the repo isn't on this machine it is cloned
 first. The project must be in the workspace's repo list, and the session must
 be one cwm found in the workspace: the browser can never run an arbitrary
 command. With no terminal available (a headless box), a toast shows the
@@ -175,7 +233,9 @@ command fails now stays open with the error until you press Enter. Details:
 the end of the tab bar, for a shell prompt: `cwm ❯`. Type a few letters; the
 matches are fuzzy and each one is labelled with its kind:
 
-- **section:** jump to any of the seven tabs;
+- **section:** jump to any of the eight tabs (hidden ones are left out);
+  *v0.8* adds *settings: mode*, *settings: sync items*, *settings: features*
+  and *settings: display*;
 - **action:** theme auto / dark / light, motion on/off, refresh, copy debug
   logs, filter sessions, keyboard shortcuts, about cwm (each with its shortcut
   key, where it has one);
@@ -280,7 +340,7 @@ Press `?` (or **? keys** in the statusline) to see them.
 
 | Key | Action |
 |---|---|
-| `1` – `7` | Switch tab (sessions, projects, devices, handoff, health, accounts, stats) |
+| `1` – `8` | Switch tab (sessions, projects, devices, handoff, health, accounts, stats, settings) |
 | `Ctrl` `K` | Command palette: jump to a section, run an action, resume a session (*v0.7.2*) |
 | `←` `→` `↑` `↓` | Move between days in the Stats heatmap (*v0.7.1*) |
 | `/` | Filter sessions |

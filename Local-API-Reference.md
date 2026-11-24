@@ -119,6 +119,9 @@ All read endpoints are `GET` (or `HEAD`), need auth, and do **not** need CSRF.
 | [`/api/claude`](#get-apiclaude) | where cwm finds Claude Code (*v0.6.1*) | 200 |
 | [`/api/debug`](#get-apidebug) | redacted plain-text debug bundle (*v0.6.1*) | 200 |
 | [`/api/stats`](#get-apistats) | usage stats from the local transcripts (*v0.7.1*) | 200, 400, 500 |
+| [`/api/settings`](#get-apisettings) | mode, live paths and every `cwm config` key (*v0.8*) | 200, 500 |
+| [`/api/migrate`](#get-apimigrate) | the dashboard's migration job (*v0.8*) | 200, 500 |
+| [`/api/conflicts`](#get-apiconflicts) | Syncthing conflict copies in the workspace (*v0.8*) | 200, 500 |
 | [`/api/events`](#live-events-sse) | SSE stream | 200 |
 
 ### `GET /api/version`
@@ -154,11 +157,12 @@ What the setup wizard needs. An unreachable Syncthing is normal before pairing, 
 
 | Field | Type | Meaning |
 |---|---|---|
-| `initialized` | bool | `workspace/` and `config.toml` exist |
+| `initialized` | bool | the workspace root and `config.toml` exist |
 | `accounts` | array of [Account](#get-apiaccounts) | configured accounts |
 | `deviceID` | string, omitted when Syncthing is unreachable | this device's Syncthing ID |
 | `paired` | int | configured peers other than this device |
 | `syncthing` | bool | the local Syncthing API answered |
+| `stats` | bool (*v0.8*) | `false` while `features.stats` is off: the page hides the Stats tab |
 | `claude` | object (*v0.6.1*) | `{found, path?, onPath, pathHint?, install, error?}`: the wizard's view of the claude lookup, cached for 5 s. Full details: [`/api/claude`](#get-apiclaude). |
 
 `500` when the config cannot be read.
@@ -208,11 +212,13 @@ Same data as `cwm account list --json`, plus (*v0.6.2*) the login state and fres
 | `last_login` | RFC 3339, the credentials file's mtime; omitted before the first login |
 | `is_default` | same as `default` (snake_case, like the other v0.6.2 fields) |
 | `has_recorded_login` | `config.toml` holds this account's login identity (the CLI's signal) |
-| `last_used` | when cwm last assembled `launch/<name>` (every launch does); omitted if never launched |
+| `last_used` | *v0.8:* when the account last ran in parallel from its login-only dir (`cwm run --account`); omitted if never. The default account runs in the workspace root and has none |
 | `login_status` | `never`, `in_progress`, `done` or `failed` (see [Accounts → Login states](Accounts#login-states)) |
 | `login_error` | why the last login failed (one line) |
 | `login_updated` | when the state last changed |
-| `config_dir_ready` | default account only: its account folder exists, so a launch can assemble |
+| `config_dir_ready` | default account only: its vault folder exists |
+| `running_now` | *v0.8.* `true`/`false` when cwm can tell whether a running claude uses this login (Linux, from the process environment); **absent** elsewhere, never guessed |
+| `parallel` | *v0.8.* `true` for every account that is not the default: it runs beside the default from its login-only dir |
 
 ### `GET /api/devices`
 
@@ -246,7 +252,7 @@ A missing repos root returns `[]`.
 Same data as `cwm doctor --json`. **Never runs the SSH probe** (`--net`): the dashboard stays local-only (D9).
 
 ```json
-[ { "name": "workspace", "status": "ok", "detail": "workspace dir exists (/home/<you>/.cwm/workspace)" },
+[ { "name": "workspace", "status": "ok", "detail": "workspace dir exists (/home/<you>/.claude)" },
   { "name": "wip-log", "status": "ok", "detail": "WIP log tail (last 3 lines of logs/wip.log):", "lines": ["…"] } ]
 ```
 
@@ -315,6 +321,8 @@ GET /api/stats?range=30d&tz=Europe/Paris
 | `range` | `7d`, `30d`, `90d`, `365d` (alias `1y`) or `all` | `30d` |
 | `tz` | an IANA zone name; days are counted in it | the agent's local zone |
 
+*v0.8:* with `features.stats` off nothing is scanned and the answer is `200` `{"disabled": true, "reason": "…"}`.
+
 Authenticated like every GET, no CSRF. An unknown `range` or `tz` is **`400`** (`unknown range "2w" (want 7d, 30d, 90d, 365d or all)`, `unknown time zone "…"`). `500` only if the first scan of the workspace fails.
 
 ```json
@@ -354,9 +362,45 @@ The request never waits for a scan once the agent has one: it re-aggregates the 
 
 `/api/debug` contains no stats data.
 
+### `GET /api/settings`
+
+*v0.8* (D95). What the Settings tab shows. Paths carry `~`; never a credential value.
+
+```json
+{
+  "mode": "capture",
+  "needs_migration": false,
+  "root": "~/.claude",
+  "live": { "mode": "capture", "default": true, "root": "~/.claude", "config_dir": "~/.claude",
+            "claude_json": "~/.claude.json", "credentials": "~/.claude/.credentials.json" },
+  "keys": [ { "key": "sync.settings", "kind": "bool", "default": "true", "value": "true", "group": "sync",
+              "help": "off: each machine keeps its own settings.json (cwm still adds its hooks)" } ],
+  "hash": "…"
+}
+```
+
+`keys` has one row per `cwm config` key (`kind` `bool`, `enum` with `choices`, or `list`); `na: true` marks a key with no effect in the current mode (`features.path_mirror` in isolated mode). `hash` fingerprints `config.toml`, like the `settings` field of the [event snapshot](#live-events-sse). `needs_migration` is `true` for a config from before v0.8.
+
+### `GET /api/migrate`
+
+*v0.8.* The state of the dashboard's migration job (one at a time):
+
+```json
+{ "mode": "isolated", "needs_migration": false, "running": false, "to": "isolated",
+  "lines": ["backup: ~/.cwm/backups/migrate-20261125T100000Z (…)", "…"],
+  "record": { "id": "migrate-20261125T100000Z", "…": "…" },
+  "started": "2026-11-25T10:00:00Z", "finished": "2026-11-25T10:00:04Z" }
+```
+
+`lines` are the progress lines (`~` paths), `record` the entry written to `~/.cwm/state/migrations.json` (it names the rollback id), `error` is set when the run failed.
+
+### `GET /api/conflicts`
+
+*v0.8.* Same data as `cwm conflicts --json`: `{ "conflicts": [ { "path": "CLAUDE.md", "copies": [ … ] } ] }`. Resolve one with [`POST /api/conflicts/resolve`](#post-apiconflictsresolve).
+
 ## Action endpoints
 
-All action endpoints are `POST` with `Content-Type: application/json`, need auth **and** `X-CWM-CSRF`, and accept a single JSON object (≤ 16 KiB, unknown fields rejected). Launch actions open a real terminal window on the machine running the agent (D27).
+All action endpoints are `POST` (except *v0.8* `PUT /api/settings`) with `Content-Type: application/json`, need auth **and** `X-CWM-CSRF`, and accept a single JSON object (≤ 16 KiB, unknown fields rejected). Launch actions open a real terminal window on the machine running the agent (D27).
 
 **Launch result** (account add, resume):
 
@@ -428,17 +472,21 @@ Request: `{ "name": "work" }`. Responses: `200` (same body as add), `404` unknow
 
 ### `POST /api/accounts/set-default`
 
-*v0.6.2.* Request: `{ "name": "work" }`. Response `{ "default": "work" }`. `404` unknown account.
+*v0.6.2.* Request: `{ "name": "work" }`. *v0.8:* the save-back-then-swap switch of `cwm account use`. Response `{ "default": "work", "saved_back": true, "warning": "open sessions keep using main until restarted (1 claude process(es) running)", "running": 1 }`; `warning` is `""` when no claude process was found. `404` unknown account, `409` the switch was refused (for example the account has no saved login).
+
+### `POST /api/accounts/run`
+
+*v0.8.* Request: `{ "name": "work" }`. Opens a terminal with `cwm run --account <name>` (the default account: `cwm run`). Launch result, `404` unknown account, `424`/`500`/`501` as for every launch.
 
 ### `POST /api/accounts/remove`
 
-*v0.6.2.* The same code as `cwm account remove [--delete-dir]`.
+*v0.6.2.* The same code as `cwm account remove [--delete-dir]`. The v0.8 dashboard always sends `also_delete_config_dir: true`.
 
 Request: `{ "name": "lab", "also_delete_config_dir": false }`
 
 1. The account folder is backed up to `backups/<timestamp>-account-<name>/`; a failed backup aborts with nothing removed.
-2. The account leaves `config.toml`. When it was the default, the first remaining account becomes the default.
-3. With `also_delete_config_dir: true`, `accounts/<name>/` and `launch/<name>/` are deleted (only folders inside `~/.cwm/accounts`; an imported folder elsewhere is kept).
+2. The account leaves `config.toml`. When it was the default, the first remaining account becomes the default first, through the save-back-then-swap switch (*v0.8*).
+3. With `also_delete_config_dir: true`, `accounts/<name>/` (its vault entry and login-only dir) is deleted (only folders inside `~/.cwm/accounts`; an imported folder elsewhere is kept). Shared workspace data is never touched.
 4. Its login-state file is removed.
 
 ```json
@@ -446,6 +494,28 @@ Request: `{ "name": "lab", "also_delete_config_dir": false }`
 ```
 
 `404` unknown account, `409` it is the **last** account (or its login is still running): nothing is touched.
+
+### `PUT /api/settings`
+
+*v0.8* (D84, D95). Auth and CSRF like every action. Request: `{ "key": "features.autostart", "value": "off", "dry_run": false }`, one key at a time, the same code path and side effects as `cwm config set` (`.stignore` regeneration, service install/uninstall, Syncthing changes, hook merge).
+
+```json
+{ "key": "features.autostart", "value": "false", "saved": true, "notes": ["…what changed…"], "hash": "…" }
+```
+
+With `dry_run: true` nothing is saved: `saved` is `false` and `notes` say what would change (the Settings tab shows this before applying `features.autostart`, `features.open_dashboard_at_login` and `features.private_sync`). `400` invalid value, `404` unknown key, **`409` for `mode`**: a mode change moves data and goes through `/api/migrate/preview` and `/api/migrate/apply`. `500` when the value was saved but applying it failed (the message says so).
+
+### `POST /api/migrate/preview`
+
+*v0.8.* Request: `{ "to": "capture" | "isolated" }`. The dry-run plan of `cwm migrate --dry-run --to <to>` with `~` paths: sources, session counts, backup size, `counts` per action, conflicts and up to a capped number of per-file actions (`truncated` says how many more). Nothing changes. `400` invalid target.
+
+### `POST /api/migrate/apply`
+
+*v0.8.* Request: `{ "to": "capture" | "isolated" }`. Starts the migration in the background and answers **`202`** `{ "started": true, "to": "isolated" }`; follow it with [`GET /api/migrate`](#get-apimigrate). `400` invalid target, `409` a migration is already running.
+
+### `POST /api/conflicts/resolve`
+
+*v0.8.* Request: `{ "path": "CLAUDE.md", "choice": "current" | "merge" | "<copy name>" }`. Same as `cwm conflicts resolve`; the losing version goes to the backups. Response `{ "path", "choice", "backup" }` (`~` path). `400` missing fields or an unknown choice.
 
 ### `POST /api/sessions/resume`
 
@@ -462,6 +532,8 @@ Request: `{ "project": "alpha", "id": "3f2c81a4-…" }`
 | session is a discovered session of that project | `404` |
 
 Responses: `200` launch result, `400`, `404`, `409`, `424` (+ install `command`, v0.6.1), `500`, `501` (+ `command`).
+
+*v0.8, capture mode (with `features.path_mirror` on):* `project` is the session's path-derived `projects/` folder (`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,254}$`, no `..`) instead of a manifest name, the `repos.tsv` rule does not apply, and the terminal runs `cwm sessions resume <id>`, which finds or clones the local repo and mirrors the session first ([Sessions & Resume](Sessions-and-Resume)). The folder never reaches the argv.
 
 ### `POST /api/pair`
 
@@ -515,10 +587,10 @@ data: {"changed":["sessions"],"snapshot":{…}}
 
 ```json
 { "initialized": true, "accounts": ["main", "work"], "logins": ["main=done", "work=in_progress"],
-  "projects": 3, "sessions": 57, "newestSession": "2026-11-18T08:59:12Z", "stats": "190/3712405/1795186600000" }
+  "projects": 3, "sessions": 57, "newestSession": "2026-11-18T08:59:12Z", "stats": "190/3712405/1795186600000", "settings": "…" }
 ```
 
-`logins` (*v0.6.2*) is `name=login_status` per account, so a login finishing in its terminal reaches every open dashboard as an `accounts` change. `stats` (*v0.7.1*) is an opaque fingerprint of the stats engine's all-time totals (messages, tokens, last activity), read from its cached index: building the snapshot never scans, it only nudges the 60-second background refresh. It is omitted until the first scan has finished. Compare it for equality only. `changed` lists the sections that differ, in this order: `initialized`, `accounts`, `projects`, `sessions`, `stats`; on `"stats"` the dashboard refetches [`/api/stats`](#get-apistats). `newestSession` is omitted when there are none. Streams end when the client disconnects, the agent shuts down, or the token is rotated.
+`logins` (*v0.6.2*) is `name=login_status` per account, so a login finishing in its terminal reaches every open dashboard as an `accounts` change. `stats` (*v0.7.1*) is an opaque fingerprint of the stats engine's all-time totals (messages, tokens, last activity), read from its cached index: building the snapshot never scans, it only nudges the 60-second background refresh. It is omitted until the first scan has finished. Compare it for equality only. `settings` (*v0.8*) fingerprints `config.toml`, so a change made with `cwm config set` or in another tab reaches every open page. `changed` lists the sections that differ, in this order: `initialized`, `accounts`, `projects`, `sessions`, `stats`, `settings`; on `"stats"` the dashboard refetches [`/api/stats`](#get-apistats), on `"settings"` [`/api/settings`](#get-apisettings). `newestSession` is omitted when there are none. Streams end when the client disconnects, the agent shuts down, or the token is rotated.
 
 ## curl examples
 

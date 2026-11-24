@@ -10,6 +10,8 @@
 - [Accounts](Accounts)
 - [Sessions & Resume](Sessions-and-Resume)
 - [Device Sync](Device-Sync)
+- [Capture vs. Isolated](Capture-vs-Isolated)
+- [Migration](Migration)
 - [MCP Servers](MCP-Servers)
 - [Auto-Start & Service](Auto-Start-and-Service)
 - [Windows SmartScreen](Windows-SmartScreen)

@@ -1,24 +1,37 @@
-In cwm an **account** is just a Claude login. It plugs into your workspace and
-holds nothing but credentials, so every account you add sees the same sessions,
-memory, skills and MCP servers.
+In cwm an **account** is a Claude login and nothing else. *Since v0.8* there
+are no per-account folders of data: sessions, history, memory, skills,
+agents, commands, rules, output styles, scheduled tasks, plugins, MCP servers
+and settings live in the one workspace and every account uses them.
+Switching accounts swaps the login and changes nothing else.
 
 ## How accounts work
 
 ```text
-~/.cwm/
-├── workspace/            your content, shared by every account (synced)
-├── accounts/<name>/      one login: .credentials.json + .claude.json (this machine only)
-└── launch/<name>/        assembled at launch: workspace items + that account's login
+~/.claude/                 the workspace (capture mode; isolated: ~/.cwm/workspace)
+  .credentials.json        the LIVE login of the default account (macOS: the Keychain)
+~/.claude.json             its identity keys (oauthAccount …) plus machine state
+~/.cwm/accounts/<name>/    the vault entry of each account (this machine only):
+  .credentials.json        its saved login
+  .claude.json             its identity block; for a parallel run also its MCP servers
+  projects → …, skills → … links to the workspace, created for a parallel run
 ```
 
-When you launch a project, cwm points Claude Code's `CLAUDE_CONFIG_DIR` at
-`launch/<account>/`. That folder links the workspace items (symlinks, Windows
-junctions or copies, whichever works on your system; probed by `cwm init`) next
-to the account's own login files. Switching accounts changes the login and
-nothing else.
+- **The default account** is the login in the live location, the one plain
+  `claude`, the IDE extensions, `cwm open` and the dashboard's Resume use. In
+  capture mode cwm launches it with no `CLAUDE_CONFIG_DIR` at all.
+- **The vault** (`~/.cwm/accounts/`) keeps a copy of every account's login.
+  It sits outside the synced folder, so logins never leave the machine. Add
+  the account on each device where you want to use it.
+- **A second account at the same time** runs from its vault entry as a
+  *login-only dir*: its own credentials and `.claude.json`, plus links to
+  every shared workspace item (symlinks, or junctions on Windows), so its
+  sessions land in the same `projects/` folder. See
+  [Run two accounts at once](#run-two-accounts-at-once).
 
-Account folders sit **outside** the synced workspace folder, so logins never
-leave the machine. Add the account on each device where you want to use it.
+On macOS Claude Code keeps the login in the login Keychain, not in
+`.credentials.json`; cwm reads and writes the same Keychain items with the
+`security` tool. This path is **untested on Mac hardware** so far; please
+[report](Reporting-Issues) what you see.
 
 ## Add an account
 
@@ -27,8 +40,13 @@ cwm account add work
 ```
 
 This creates `~/.cwm/accounts/work/`, runs `claude auth login` with that folder
-as the config folder, and registers the account in `~/.cwm/config.toml`. The
-first account you add becomes the default.
+as the config folder, and registers the account in `~/.cwm/config.toml`.
+**Adding an account never logs the default account out**: the live login is
+not touched. The first account you add becomes the default; when the machine
+had no Claude login yet, its login also becomes the live one (*v0.8*).
+
+An existing Claude Code login is picked up by `cwm init` (the installer runs
+it): it is saved in the vault as the account `default`.
 
 Names: lowercase letters, digits, `-` and `_`, up to 32 characters, starting
 with a letter or digit, and not all digits. Names that are cwm commands
@@ -48,7 +66,8 @@ cwm account login work
 
 *v0.6.2.* Runs `claude auth login` again for an existing account, into its own
 folder (recreated if it was deleted), and refreshes the e-mail and plan in
-`config.toml`. Use it when a login failed or its window was closed, when the
+`config.toml`. For the default account the new login also becomes the live
+one (*v0.8*; the replaced files are backed up in `~/.cwm/backups/`). Use it when a login failed or its window was closed, when the
 login expired, or to put a different Claude login behind the same name.
 `cwm account add` on a name that already exists points you here.
 
@@ -63,56 +82,46 @@ accounts without a terminal of your own. *Since v0.7.2* it is a grid of cards.
 
 - **One card per account**: name, status pill, the recorded e-mail and plan
   (*login*), the **last login** (when its credentials last changed) and the
-  **last used** time (when cwm last assembled its launch folder, or *not
-  launched yet*). The default account has a **default** tag and an accent
-  border on the left. The cards fill the width in columns and stack on a
-  phone.
-- **Last login** *since v0.7.2* never contradicts the pill: an account that
-  is logged in but has no recorded time says *logged in, time unknown*
-  (before, it said *never*).
-- **The ⋯ menu** on each card holds **log in again** (just **log in** if it
-  never logged in; hidden while a login runs), **make default** (not shown on
-  the default account) and **remove**. An account with no login also has a
-  **log in** button on the card; a failed login shows the reason and **retry
-  login**.
-- **+ add account**: the dashed card at the end of the grid. Click it, type
-  a name and press **add account**. cwm checks the name (same rules as the
-  CLI), creates the account right away, with status *no login yet*, and opens
-  a terminal window running `cwm account login <name>`. Finish the Claude
-  login there; the card follows it, and once it is done the page offers
-  **make default** if it isn't the default already. If no terminal window can
-  be opened on this machine (a headless server, no terminal emulator), the
-  page shows the exact command to paste into a terminal yourself, with a
-  **copy** button. If Claude Code itself is missing, nothing is created and
-  the page shows the install command instead.
-- **make default** switches the default account (`cwm account use`).
-- **remove** opens a confirmation dialog (below).
+  **last used** time (when it last ran in parallel, or *not launched yet*;
+  the default account says it runs in the workspace root). The default
+  account has a **default** tag and an accent border on the left.
+- **running now** (*v0.8*) tags an account whose login a running Claude
+  process uses. It is shown on Linux, where cwm can tell without extra
+  rights; elsewhere the tag is simply absent.
+- **Buttons**: the default card has **start claude**; every other logged-in
+  card has **run in parallel** (opens a terminal with
+  `cwm run --account <name>`) and **make default**.
+- **make default** asks first: *"Plain claude, cwm open and Resume log in as
+  “work” from now on. cwm saves “main”’s login first, so nothing is lost;
+  sessions and settings are shared and stay."*, plus *"Claude is running now:
+  open sessions keep using “main” until restarted"* when a Claude process is
+  running (on Linux; elsewhere it says that any open session keeps the old
+  login until restarted).
+- **The ⋯ menu** holds **log in again** (just **log in** if it never logged
+  in; hidden while a login runs) and **remove**. A failed login shows the
+  reason and **retry login**.
+- **+ add account**: the dashed card at the end of the grid. Type a name and
+  press **add account**. cwm checks the name (same rules as the CLI), creates
+  the account with status *no login yet*, and opens a terminal window running
+  `cwm account login <name>`. If no terminal window can be opened (a headless
+  server), the page shows the exact command with a **copy** button. If Claude
+  Code itself is missing, nothing is created and the page shows the install
+  command instead.
 - When there is **no account yet** or the **default account has no recorded
-  login**, a banner at the top of the tab says so, with **Add your first
-  account** or **Log in "<name>"**, and the **accounts** tab shows a `!`
-  badge.
+  login**, a banner says so, with **Add your first account** or **Log in
+  "<name>"**, and the **accounts** tab shows a `!` badge.
 
 ### The remove dialog
 
-*Since v0.7.2.*
-
-<p align="center">
-  <img alt="Remove account dialog, dark theme: the backup explanation, the also delete the folder checkbox, the account name typed to confirm and the remove account button" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-accounts-remove-dark-1440.png" width="100%">
-</p>
-
-- It explains what happens: *"cwm stops using this login. Its folder is first
-  copied to `~/.cwm/backups/`, so nothing is lost."* For the default account
+- It explains what happens: cwm stops using this login, and its vault entry
+  is first copied to `~/.cwm/backups/`, so nothing is lost. Sessions and
+  everything else in the workspace are not touched. For the default account
   it adds that the next remaining account becomes the default.
-- **also delete the folder** (off by default) also deletes the account's
-  folder, its credentials and settings; the backup keeps a copy. This is the
-  CLI's `--delete-config`.
+- *Since v0.8* the dashboard always deletes the account's vault entry
+  (login-only dir) after the backup; there is no checkbox any more.
 - **Type the account name** in the field to enable **remove account**.
-  **cancel** closes the dialog without changing anything.
-- For the only account the dialog just explains that cwm needs one account to
+- For the only account the dialog explains that cwm needs one account to
   start Claude Code, so it can't be removed: add another account first.
-
-The steps are the same as on the command line: see
-[Remove an account](#remove-an-account).
 
 ## Login states
 
@@ -173,70 +182,89 @@ cwm account list --json
 The JSON (and the dashboard's `/api/accounts`) carries identity fields only:
 never the account folder or any credential.
 
-## Switch accounts
+## Switch the default account
 
 ```sh
-cwm account use work               # make "work" the default from now on
-cwm --account work open myproject  # one launch under "work", default unchanged
-cwm --account work myproject       # same, short form
+cwm account use work
 ```
+
+*v0.8: save back, then swap.*
+
+1. The **current** live login (credentials and the identity keys of the live
+   `.claude.json`) is saved back into the current default's vault entry.
+   Claude Code refreshes its tokens in place, so the live copy is the freshest.
+2. The live files are backed up to
+   `~/.cwm/backups/<timestamp>-switch-<old>-to-<new>/`.
+3. `work`'s credentials go into the live location and its identity keys are
+   merged into the live `.claude.json`. Every other key of `.claude.json`
+   (projects, MCP servers, settings, caches) stays as it is.
+4. If a Claude process is running, cwm warns: *"open sessions keep using main
+   until restarted"*. Restart them to pick up the new login.
+
+The identity keys are `oauthAccount` and the account-scoped caches next to it
+(model access, organisation defaults and similar); the list was taken from
+Claude Code's own `.claude.json` key names.
+
+## Run two accounts at once
+
+```sh
+cwm run                          # claude here, as the default account
+cwm run --account work           # claude here, as "work", beside the default
+cwm run --account work -- -p "summarise this repo"   # arguments after -- go to claude
+cwm --account work open myproject                    # cwm open as "work"
+```
+
+The default account always uses the workspace directly. Any other account
+runs from its login-only dir, `~/.cwm/accounts/<name>/`, with
+`CLAUDE_CONFIG_DIR` pointing there for that one process. The dir holds only
+the login, its own `.claude.json` (cwm keeps its MCP servers equal to the
+workspace's) and links to every shared item, so a session made as `work` is in
+the same `projects/` folder and shows up in `cwm sessions` like any other.
+The dir stores no data of its own.
+
+Links are directory symlinks on Linux and macOS and junctions on Windows (no
+admin rights needed). Files (`history.jsonl`, `CLAUDE.md`, `settings.json`,
+`mcp.json`) are symlinked; where Windows doesn't allow a file symlink, cwm
+uses a **hard link**, because a copy would split the data. An atomic save can
+break a hard link, so every `cwm run` and every agent tick re-checks the
+links, merges a diverged file back (history line by line; otherwise the newer
+file wins and the other goes to the backups) and links it again. This is a
+known limitation of Windows without Developer Mode.
+
+The dashboard's **run in parallel** and **Resume** pass `--account` through
+the same way.
 
 ## Remove an account
 
 ```sh
-cwm account remove work                         # asks for confirmation, then whether to delete its folder
-cwm account remove work --yes                   # no prompt (required when not in a terminal); folder kept
-cwm account remove work --delete-config         # also delete its folders after the backup
+cwm account remove work                         # asks for confirmation, then whether to delete its vault entry
+cwm account remove work --yes                   # no prompt (required when not in a terminal); vault entry kept
+cwm account remove work --delete-config         # also delete its vault entry after the backup
 cwm account remove work --delete-config --yes   # the same, no prompt
 ```
 
-`--delete-config` arrived in v0.7.1; `--delete-dir` (v0.6.2) still works and
-means the same.
-
-The command line and the dashboard's **remove** dialog do exactly the same
-thing:
-
-1. **Back up first.** The account folder is copied to
+1. **Back up first.** The vault entry is copied to
    `~/.cwm/backups/<timestamp>-account-work/`. If the backup fails, nothing is
    removed.
-2. Remove the account from `config.toml`.
-3. With `--delete-config` (the dashboard's *also delete the folder*
-   box), delete `~/.cwm/accounts/work/` and `~/.cwm/launch/work/`. Without
-   it, the folder stays on disk, as before v0.6.2.
+2. **Removing the default account switches first**: the first remaining
+   account becomes the default through the same save-back-then-swap as
+   `cwm account use`, so plain `claude` is never left without a login. On
+   macOS the account's Keychain item is removed too.
+3. Remove the account from `config.toml`.
+4. With `--delete-config` (always, from the dashboard), delete
+   `~/.cwm/accounts/work/`.
 
-*v0.7.1:* without either flag and without `--yes`, in an interactive terminal,
-cwm asks a second question after the confirmation:
+Removing an account **never touches shared data**: sessions, memory, skills
+and everything else in the workspace stay.
 
-```text
-cwm: back up and remove this account? [y/N]: y
-cwm: also delete its config folder /home/<you>/.cwm/accounts/work? [y/N]: n
-✓ account work removed (backup in /home/<you>/.cwm/backups/<timestamp>-account-work)
-```
-
-Both questions come before anything is touched. Anything but `y` / `yes`
-keeps the folder. Scripts and other non-interactive runs never delete a folder
-unless `--delete-config` is given.
-
-**Only folders inside the cwm home are ever deleted** (`~/.cwm/accounts/<name>`
-and `~/.cwm/launch/<name>`). An account folder that lives elsewhere (for
-example one registered by an import) is kept, the second question isn't asked
-for it, and with `--delete-config` cwm deletes the launch folder only and
-says so:
-
-```text
-kept its config folder <dir> (outside the cwm home; delete it yourself if you no longer need it)
-```
-
-Two rules (*v0.6.2*):
+Rules:
 
 - **The last account can't be removed.** cwm needs one account to launch
   Claude Code. Add another account first.
-- **Removing the default account makes the first remaining account the
-  default**, and cwm says which. Before v0.6.2 the default was left empty, and
-  every launch then failed with "no default account".
-
-Add `--dry-run` to see the plan first. Delete the backup yourself if you want
-the login completely gone from this machine.
+- Only folders inside the cwm home are ever deleted. An account registered by
+  an import from elsewhere keeps its folder, and cwm says so.
+- Add `--dry-run` to see the plan first. Delete the backup yourself if you
+  want the login completely gone from this machine.
 
 ## Import an existing setup
 

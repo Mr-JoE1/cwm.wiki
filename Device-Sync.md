@@ -7,38 +7,125 @@ setup for you, so you never need to open the Syncthing UI.
 
 ```text
  Linux                                         Windows / macOS
- ~/.cwm/workspace/   ◀── Syncthing, P2P ──▶    %USERPROFILE%\.cwm\workspace\
-   projects/  skills/  repos.tsv  …              projects\  skills\  repos.tsv  …
+ ~/.claude/        ◀── Syncthing, P2P ──▶      %USERPROFILE%\.claude\
+   projects/  skills/  CLAUDE.md  …              projects\  skills\  CLAUDE.md  …
+   (allow-list .stignore)                        (allow-list .stignore)
         │                                             │
-   cwm open alpha                                cwm open alpha
-   (pins the session folder to "alpha")          (same folder, same sessions)
+   claude in ~/repos/alpha                       claude in C:\Users\me\repos\alpha
+   (sessions mirrored per repo)                  (sessions mirrored per repo)
         │                                             │
  ~/repos/alpha  ◀────── git (origin) ──────▶    ~\repos\alpha
 ```
 
-- Only the **workspace folder** (`~/.cwm/workspace`) is shared, as one
-  Syncthing folder with the fixed ID `cwm-workspace` on every device. Its
-  local path can differ per device.
+- *Since v0.8* the shared folder is the **workspace root of the mode**:
+  `~/.claude` in capture mode (the default), `~/.cwm/workspace` in isolated
+  mode ([Capture vs. Isolated](Capture-vs-Isolated)). It is one Syncthing
+  folder with the fixed ID `cwm-workspace` on every device; its local path
+  can differ per device, and a mode switch re-points it.
+- Only the items on the **allow-list** travel. Everything else in the folder
+  stays on the machine, including anything a future Claude Code version adds.
 - Your **repos are not synced** by Syncthing. They come from git: cwm clones
   them on demand from the synced `repos.tsv`, and hands off uncommitted work
   through `sync/<host>` branches ([Sessions & Resume](Sessions-and-Resume#hand-off-uncommitted-work-wip)).
-- Session folders are pinned to the repo name, so Linux, Windows and macOS
-  read and write the same `projects/<repo>/` folder.
+- Claude Code names session folders after the absolute repo path. In capture
+  mode cwm copies each session from another device under the folder name
+  *this* machine's path for the same repo (same git remote) produces, so plain
+  `claude --resume`, the IDE extensions and `cwm sessions resume` find it.
+  In isolated mode session folders are pinned to the repo name instead.
 
-## What syncs and what never does
+## What syncs
 
-| Synced (inside `~/.cwm/workspace`) | Never synced |
+Each item has a switch, `sync.<item>` (`cwm config set sync.skills off`, or
+the dashboard's **Settings → sync items**). All are on by default. Off only
+stops syncing; nothing is deleted.
+
+| Switch | Path in the workspace root |
 |---|---|
-| `projects/`: sessions and memory | `~/.cwm/accounts/`: logins (`.credentials.json`, `.claude.json`) |
-| `skills/`, `agents/`, `commands/`, `rules/`, `plugins/`, `output-styles/` | `~/.cwm/launch/`: per-machine launch folders |
-| `scheduled-tasks/`, `CLAUDE.md`, `history.jsonl` | `~/.cwm/config.toml`, `~/.cwm/server.toml` (dashboard key) |
-| `repos.tsv` (repo list), `mcp.json` (MCP servers) | `~/.cwm/logs/`, `backups/`, `state/` |
-| | Machine-local clutter inside the workspace, excluded by `.stignore`: `settings.json`, `settings.local.json`, `cache`, `debug`, `telemetry`, `statsig`, `shell-snapshots`, `session-env`, `paste-cache`, `file-history`, `backups`, `downloads`, `ide`, `chrome`, `todos`, `tasks`, `sessions`, `worktrees`, `logs`, `.DS_Store`, `Thumbs.db` |
+| `sync.sessions` | `projects/` (sessions and project memory), `repos.tsv` (repo list), `session-repos/` (which repo each session ran in, one file per device) |
+| `sync.history` | `history.jsonl` (prompt history) |
+| `sync.memory` | `CLAUDE.md` |
+| `sync.skills`, `sync.agents`, `sync.commands`, `sync.rules` | `skills/`, `agents/`, `commands/`, `rules/` |
+| `sync.output_styles`, `sync.scheduled_tasks` | `output-styles/`, `scheduled-tasks/` |
+| `sync.plugins` | `plugins/`, without `plugins/cache` or any other cache |
+| `sync.settings` | `settings.json`. Off: each machine keeps its own; cwm still merges its hooks into it |
+| `sync.mcp` | `mcp.json`, cwm's list of MCP servers, which cwm merges into every account's `.claude.json` ([MCP Servers](MCP-Servers)) |
 
-Logins are safe by construction: the account folders live **outside** the
-shared folder, so Syncthing never sees them. `cwm init` writes the workspace's
-`.stignore`. The `(?d)` prefix on each rule lets Syncthing delete those files
-when it needs to remove a directory.
+## What never syncs
+
+- **Credentials**: `.credentials.json`, the macOS Keychain, and the vault
+  `~/.cwm/accounts/`. Log in (or `cwm account add`) on each device.
+- **`.claude.json`**: it holds the login identity and machine state (project
+  trust, tips, caches). cwm carries only its MCP servers, through `mcp.json`.
+- Caches and machine state: `cache`, `debug`, `telemetry`, `statsig`,
+  `shell-snapshots`, `session-env`, `paste-cache`, `file-history`, `backups`,
+  `downloads`, `ide`, `chrome`, `todos`, `tasks`, `sessions`, `worktrees`,
+  `logs`, `*.lock`, `settings.local.json`.
+- Anything not on the list above, including items a future Claude Code
+  version adds. The Health check **unknown-items** names them ("Claude added
+  X; it stays local").
+- cwm's own files: `~/.cwm/config.toml`, `server.toml` (dashboard key),
+  `logs/`, `backups/`, `state/`.
+
+**Not cwm's to sync.** claude.ai connectors and other account-level settings
+are stored in Anthropic's cloud with your account. They follow the account,
+not your devices, and cwm neither sees nor copies them. An MCP server added
+with `claude mcp add --scope user` is picked up into `mcp.json` on the next
+agent tick; one added with `--scope project` or `local` stays in that project.
+
+### The `.stignore`
+
+cwm writes the `.stignore` in the workspace root from the switches, as an
+**allow-list**, and rewrites it whenever a switch changes (edits are lost;
+the Health check **stignore** says when it differs). With the defaults:
+
+```text
+// managed by cwm: regenerated from [sync] in config.toml …
+(?d).DS_Store
+(?d)Thumbs.db
+(?d)*.lock
+/.credentials.json
+/.claude.json
+(?d)/plugins/cache
+(?d)/plugins/**/cache
+!/projects
+!/repos.tsv
+!/session-repos
+!/history.jsonl
+!/CLAUDE.md
+!/skills
+…
+!/settings.json
+!/mcp.json
+*
+```
+
+The last line, `*`, ignores everything that was not allowed above it. A switch
+turned off simply drops its `!/…` line.
+
+## Conflicts
+
+Syncthing keeps both versions when a file changed on two devices at once,
+as `<name>.sync-conflict-<date>-<device>.<ext>`.
+
+- **`history.jsonl`**: the agent merges the conflict copy's lines into
+  `history.jsonl` (exact duplicates dropped, ordered by timestamp) and moves
+  the copy to `~/.cwm/backups/conflicts/`. Nothing to do.
+- **`CLAUDE.md`, `settings.json` and other text files**: the Health check
+  **conflicts** says *"2 versions of CLAUDE.md — pick one"*. Pick one on the
+  Health tab, or:
+
+  ```sh
+  cwm conflicts                                     # list them
+  cwm conflicts resolve CLAUDE.md current           # keep this device's version
+  cwm conflicts resolve CLAUDE.md <conflict file>   # keep the other one
+  cwm conflicts resolve CLAUDE.md merge             # keep both, one after the other
+  ```
+
+  The losing version goes to `~/.cwm/backups/`.
+- **Sessions** are one file per session, so they don't conflict. A session
+  continued on two devices before they synced is kept twice, and the Health
+  check **diverged-sessions** says *"session <short> was continued on two
+  devices"*; resume picks the copy with the newest entry.
 
 ## Pair two devices
 
@@ -57,7 +144,7 @@ Then pair, in four steps:
 
    ```text
    device id: AAAAAAA-BBBBBBB-…
-   folder:   cwm-workspace → /home/me/.cwm/workspace (sendreceive, staggered versioning 30d)
+   folder:   cwm-workspace → /home/me/.claude (sendreceive, staggered versioning 30d)
 
    on the OTHER device run: cwm pair AAAAAAA-BBBBBBB-… <a-name-for-this-device>
    both devices must run it — each side pairs once.
@@ -78,6 +165,23 @@ device** form on the Devices tab run the same code. See
 `syncthing serve --no-browser` for the moment, if none is running. cwm never
 installs, supervises or autostarts Syncthing. Set it up as a service for
 everyday use.
+
+### Private sync: no discovery servers, no relays
+
+By default Syncthing finds your devices through its public discovery servers
+and falls back to its public relays when a direct connection fails (the data
+is end-to-end encrypted either way). *v0.8:* to keep even that metadata off
+the internet:
+
+```sh
+cwm config set features.private_sync on
+cwm pair <other device id> laptop --address tcp://192.168.1.21:22000
+```
+
+Private sync turns off Syncthing's global discovery and relays and keeps LAN
+discovery. Devices on the same LAN still find each other; anything else needs
+its address given with `--address` (repeatable; a VPN or Tailscale address
+works). The dashboard asks before it changes Syncthing.
 
 ## The Devices tab
 
@@ -175,7 +279,9 @@ the right endpoint with **`CWM_SYNCTHING_URL`** and **`CWM_SYNCTHING_API_KEY`**.
 | `syncthing not configured` / `config has no API key` | Syncthing has never written its config. Start it once (`systemctl --user start syncthing`, or run `syncthing`), then run `cwm pair` again. |
 | Paired, but nothing arrives | Both sides must pair with each other. Run `cwm pair` on each device and check `cwm devices` for `CONNECTED yes`. |
 | `that is THIS device's ID` | You pasted your own ID. Use the ID shown on the *other* device. |
-| A session from another device won't resume | Check the folder is fully synced (`COMPLETION 100%`) and that the repo is in `repos.tsv` (open it once through cwm on the first device). |
+| A session from another device won't resume | Check the folder is fully synced (`COMPLETION 100%`). In capture mode run `cwm sessions resume <id> --dry-run` to see where cwm will put it; the repo needs the same git remote on both machines. `cwm sessions mirror` runs one mirroring pass now. |
+| A file in `~/.claude` doesn't reach the other device | It is not on the allow-list ([What never syncs](#what-never-syncs)), or its switch is off (`cwm config list`). |
+| Paired over the internet stopped connecting after turning on private sync | Give the other device's address: `cwm pair <id> --address tcp://host:22000`. |
 
 More in [Troubleshooting](Troubleshooting).
 
