@@ -398,12 +398,16 @@ record. See [Capture vs. Isolated](Capture-vs-Isolated).
 cwm migrate [--dry-run] [--to capture|isolated] [--yes] [--json]
 cwm migrate rollback [<id>] [--yes]
 cwm migrate list [--json]
+cwm migrate clean [--dry-run]
 ```
 
 *v0.8.* Moves a v0.7.x layout, an existing `~/.claude` or the other mode's
 root into the workspace root of the target mode: backup (sha256 manifest),
 plan, apply, verify, record. Nothing is deleted; `rollback` restores the
-backup byte for byte. See [Migration](Migration).
+backup byte for byte. *v0.8.3:* a running agent pauses its upkeep while files
+move (an agent older than v0.8.3 must be stopped first: `cwm service stop`);
+`clean` removes backups a failed run never finished, which are never
+rollback targets. See [Migration](Migration).
 
 ### `cwm conflicts`
 

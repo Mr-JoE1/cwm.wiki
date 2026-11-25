@@ -139,7 +139,8 @@ The probe that `cwm dashboard`, a second `cwm agent` launch and `cwm service sta
   "started": "2026-11-18T09:00:00Z", "version": "0.6.0" }
 ```
 
-`started` is an RFC 3339 timestamp (UTC).
+`started` is an RFC 3339 timestamp (UTC). *v0.8.3:* `paused_by` (omitted
+when empty) names the migration that has the agent's upkeep paused.
 
 ### `GET /api/state`
 
@@ -513,7 +514,15 @@ With `dry_run: true` nothing is saved: `saved` is `false` and `notes` say what w
 
 ### `POST /api/migrate/apply`
 
-*v0.8.* Request: `{ "to": "capture" | "isolated" }`. Starts the migration in the background and answers **`202`** `{ "started": true, "to": "isolated" }`; follow it with [`GET /api/migrate`](#get-apimigrate). `400` invalid target, `409` a migration is already running.
+*v0.8.* Request: `{ "to": "capture" | "isolated" }`. Starts the migration in the background and answers **`202`** `{ "started": true, "to": "isolated" }`; follow it with [`GET /api/migrate`](#get-apimigrate). `400` invalid target, `409` a migration is already running. *v0.8.3:* the agent's upkeep is paused while it runs; `409` also when `cwm migrate` holds the pause.
+
+### `POST /api/agent/pause`
+
+*v0.8.3.* Request: `{ "holder": "cli-4242", "why": "cwm migrate", "seconds": 120 }`. Pauses the agent's upkeep tick (path mirror, MCP bridge, conflict watcher, `.stignore`) for a lease of `seconds` (default 120, at most 600) and answers `200` `{ "paused": true, "seconds": 120 }` once no tick is running. The same holder renews the lease by posting again; `cwm migrate` and `cwm migrate rollback` do so every 30 s. `400` without a holder; `409` while another holder (the dashboard's own migration) has it. It does not wait for the action lock, so it answers at once during a dashboard migration.
+
+### `POST /api/agent/resume`
+
+*v0.8.3.* Request: `{ "holder": "cli-4242" }`. Ends that holder's pause (a no-op for any other holder). `200` `{ "paused": false }`.
 
 ### `POST /api/conflicts/resolve`
 

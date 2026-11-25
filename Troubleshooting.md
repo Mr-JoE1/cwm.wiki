@@ -168,9 +168,12 @@ read this.
    shims; then `npm prefix -g`;
 5. *v0.8.1:* the copy bundled with the **Claude desktop app**:
    `%APPDATA%\Claude\claude-code\<version>\claude.exe` on Windows (also inside
-   the app package's `LocalCache\Roaming`, and below
+   the app package's `LocalCache\Roaming`, where the file really lives when
+   the app runs virtualised, and below
    `%LOCALAPPDATA%\AnthropicClaude\app-<version>\` for older installs),
-   `~/Library/Application Support/Claude/claude-code/<version>/claude` on macOS;
+   `~/Library/Application Support/Claude/claude-code/<version>/claude.app/Contents/MacOS/claude`
+   on macOS (*v0.8.3*; v0.8.1 looked for `<version>/claude` and missed it).
+   *v0.8.3:* cwm also looks one and two folders below `<version>`;
 6. *v0.8.1:* the copy bundled with the **Claude Code extension** for VS Code,
    VS Code Insiders, Cursor, Windsurf, VSCodium and VS Code Server:
    `<editor>/extensions/anthropic.claude-code-<version>[-<platform>]/resources/native-binary/claude`
@@ -180,6 +183,20 @@ read this.
 
 For 5 and 6, cwm takes the highest version in each place (compared as
 numbers, so 2.1.319 beats 2.1.99) and checks at most two copies per place.
+*v0.8.3:* it checks the newest copy of every place before any second copy,
+and the reports (doctor, the debug bundle) always list the newest desktop
+copy. When both a desktop and an extension copy work, the newer Claude Code
+wins; on a tie the desktop app's copy wins, because it is more stable than
+an editor extension's. `cwm doctor`'s `claude-bundled` line says which copy
+was chosen and why.
+
+**The desktop app is installed but cwm doesn't list its copy?** Run
+`cwm debug`. If a version folder exists with no `claude.exe` in it, the
+bundle says so, for example `bundled: desktop app dir found
+(~\AppData\Roaming\Claude\claude-code\2.1.328) but no claude.exe inside;
+entries: …`. That usually means the app is still downloading its copy, or
+(MSIX) the real file is in the app package's `LocalCache`. Open the desktop
+app's **Code** tab once, or include that line in your bug report.
 
 **Every candidate is checked by what it does, not where it is** (*v0.6.2*).
 cwm runs it with `--version` (5 seconds at most, no input) and only uses it
@@ -340,6 +357,19 @@ then open a new terminal.
 | A second account (`cwm run --account`) doesn't see a new skill or `CLAUDE.md` (Windows) | Its login-only dir links to the workspace; where Windows refused a file symlink cwm used a hard link, which an atomic save can break. The next `cwm run` or agent tick re-links and merges it back; `cwm doctor --fix` does it now. |
 | `git clone` fails during `cwm open` | Check git access on this device: `cwm doctor --net` tests SSH to GitHub. |
 | WIP push failed | Read the tail of `~/.cwm/logs/wip.log` (shown by `cwm doctor`). Pushes are never forced, so a diverged `sync/<host>` branch needs a manual fix. |
+
+### Migration
+
+| Problem | Fix |
+|---|---|
+| `open …\.cwm\state\agent.lock: The process cannot access the file because it is being used by another process` (v0.8.1 / v0.8.2, Windows) | The backup tried to copy the running agent's lock. Fixed in v0.8.3, which leaves runtime files out and pauses the agent. Upgrade, then run `cwm migrate clean` (or just `cwm migrate`, which cleans up first) and `cwm migrate` again. |
+| `the cwm agent is running — stop it first: cwm service stop …` | The agent holds its lock but didn't answer, or it is older than v0.8.3. Run `cwm service stop`, then `cwm migrate`, then `cwm service start`. |
+| `another migration is running … wait for it to finish` | The dashboard (or another terminal) is migrating. Follow it in **Settings**, or wait and retry. |
+| `… is locked by another process (likely …) and this migration needs it` | A file the migration must read or write is open in another program, usually a running Claude Code. Close every claude session, the desktop app and the editor extension, then retry. Nothing was changed, and the partial backup was removed. |
+| `backup: warning: not backed up (locked by …)` | A file outside the migration was locked. It was left where it is, and a rollback won't touch it either. Nothing to do. |
+| `cwm migrate list` shows `incomplete backup` | A run that failed while backing up left it. It is never a rollback target: run `cwm migrate clean`. See [Migration → Incomplete backups](Migration#incomplete-backups). |
+| The plan imports the live login as a new account `default` although you have one | Fixed in v0.8.3: the login goes to your only (or default) account when it has no saved login. If the plan warns that the live login is a *different* Claude account, it really is; log in to the right one (`claude /login`) first, or rename the new account afterwards. |
+| `cwm doctor` says the vault has no saved copy of the default account's login | `cwm doctor --fix` saves it, also before you migrate (v0.8.3). |
 
 ### Sync
 

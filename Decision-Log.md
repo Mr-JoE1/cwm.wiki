@@ -121,6 +121,14 @@ An index of every architectural decision, one line each. The full text, with rea
 | D65 | Stats tab (7th, key `7`): KPI cards, accessible 53-week heatmap, breakdowns, 30-day trend; browser zone in `?tz=` | PLAN |
 | D66 | Polish: 16 px favicon, tab digits as key caps, near-opaque panels, installer wrap, `account remove --delete-config`, `mcp add` keeps unknown fields and gains `--env/--url/--type/--header`, no repos.tsv warning on a fresh workspace | PLAN |
 
+## v0.8.3 — the first real Windows migration (2026-11-25)
+
+| # | Decision | Src |
+|---|---|---|
+| D101 | A migration pauses the running agent (`POST /api/agent/pause`, a renewed lease; option (a)); an agent that can't pause gets "stop it first: cwm service stop"; runtime files (`*.lock`, `agent.lock`, `server.toml`, `cache/`, `session-env`, `shell-snapshots`) are never backed up or rolled back; a locked file is `skipped: locked` unless the plan needs it; incomplete backups are never rollback targets and are cleaned up (`cwm migrate clean`) | PLAN |
+| D102 | A live login no account matches goes to the only account, or the default, when it has no saved login; a new account only when there are none or the identity provably differs; `cwm doctor --fix` saves the vault before migration | PLAN |
+| D103 | Desktop-app copy: `<ver>` and one or two levels below, plus the macOS `claude.app` bundle; newest copy of every family probed first; newest verified version wins, desktop on a tie; empty version folder named in the debug bundle | PLAN |
+
 ## Planned direction (2026-11-18)
 
 | # | Decision | Src |
