@@ -145,7 +145,9 @@ tab, *v0.8*), or `cwm service install --no-open`. To remove autostart completely
 **cwm says Claude Code isn't installed, but it is.**
 Its folder probably isn't on the `PATH` the cwm agent started with (common on
 Windows right after installing Claude Code). From v0.6.1 cwm also searches the
-usual install folders and remembers what it finds. See
+usual install folders and remembers what it finds. The Claude desktop app and
+the VS Code extension don't put `claude` on `PATH` at all; from v0.8.1 cwm
+uses the copy bundled with them and recommends the standalone CLI. See
 [Claude Code not found](Troubleshooting#claude-code-not-found).
 
 **Is the debug report safe to paste into a public issue?**

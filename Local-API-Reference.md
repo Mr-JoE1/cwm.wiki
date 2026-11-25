@@ -274,8 +274,8 @@ The derived value for `X-CWM-CSRF`, never the token itself.
 {
   "found": true,
   "path": "/home/<you>/.local/bin/claude",
-  "source": "discovered",
-  "source_label": "found in a well-known install folder",
+  "source": "standalone",
+  "source_label": "standalone install, found in a well-known install folder",
   "on_path": false,
   "hint": "cwm uses claude at …, but its folder is not on PATH, so a plain `claude` in a new terminal will not find it. …",
   "path_command": "echo 'export PATH=\"/home/<you>/.local/bin:$PATH\"' >> ~/.profile",
@@ -283,14 +283,16 @@ The derived value for `X-CWM-CSRF`, never the token itself.
     { "label": "Terminal", "command": "curl -fsSL https://claude.ai/install.sh | bash" },
     { "label": "npm (Node.js 22+)", "command": "npm install -g @anthropic-ai/claude-code" }
   ],
-  "os": "linux"
+  "os": "linux",
+  "bundled": false
 }
 ```
 
 | Field | Meaning |
 |---|---|
 | `found` | cwm can run `claude` |
-| `path`, `source` | the file, and the lookup step that found it: `env` (`$CWM_CLAUDE`), `config` (`claude_path`), `path` (`PATH`) or `discovered` (a well-known install folder or `npm prefix -g`) |
+| `path`, `source` | the file, and the lookup step that found it: `env` (`$CWM_CLAUDE`), `config` (`claude_path`), `path` (`PATH`), `standalone` (a well-known install folder or `npm prefix -g`; *before v0.8.1* `discovered`), `desktop-app` or `vscode-extension` (*v0.8.1*: the copy bundled with the Claude desktop app or the VS Code extension) |
+| `bundled`, `bundle` | *v0.8.1.* `bundled` is `true` for `desktop-app` / `vscode-extension`; `bundle` names the app (`the Claude desktop app`, `the VS Code extension`, `the VS Code extension in Cursor`, …). A bundled copy is never saved as `claude_path` and gets no `path_command`: its folder changes with every app update |
 | `on_path` | a fresh shell would find this `claude` too |
 | `hint` | one sentence for the user |
 | `path_command` | only when found off `PATH`: the copy-paste command for this OS (PowerShell on Windows, a `~/.profile` / `~/.zprofile` line elsewhere) |
@@ -304,9 +306,9 @@ The derived value for `X-CWM-CSRF`, never the token itself.
 
 ### `GET /api/debug`
 
-*v0.6.1.* The debug bundle behind the dashboard's **Copy debug logs** button and `cwm debug`, as `text/plain`. Sections start with `== title ==`: `version`, `agent`, `service`, `claude`, `config.toml`, `workspace`, `syncthing`, `doctor`, `logs`, `recent API errors`.
+*v0.6.1.* The debug bundle behind the dashboard's **report a bug** and **copy debug logs** buttons and `cwm debug`, as `text/plain`. Sections start with `== title ==`: `version`, `agent`, `service`, `claude`, `config.toml`, `workspace`, `syncthing`, `doctor`, `logs`, `recent API errors`.
 
-The text is **redacted as a whole** before it is sent: tokens and values under secret-looking keys (`token`, `secret`, `key`, `password`, … in any case and in JSON, TOML, env or header form), `?t=…` and similar URL parameters, 64+ character hex strings, e-mail addresses, PEM/SSH private keys, the user's home folder (→ `~`) and user name inside paths, other users' home folders (→ `<user>`). Account folders, `.credentials.json` and `server.toml` are never read. It still needs the token, like every `/api/*` endpoint.
+The text is **redacted as a whole** before it is sent: tokens and values under secret-looking keys (`token`, `secret`, `key`, `password`, … in any case and in JSON, TOML, env or header form), `?t=…` and similar URL parameters, 64+ character hex strings, e-mail addresses, PEM/SSH private keys, the user's home folder (→ `~`) and user name inside paths, other users' home folders (→ `<user>`), and (*v0.8.1*) the same inside Claude Code's dash-encoded folder names and on any drive (`F:\Home\<user>`). Session folder names are replaced by `<project-N>` everywhere in the text. Account folders, `.credentials.json` and `server.toml` are never read. It still needs the token, like every `/api/*` endpoint.
 
 ### `GET /api/stats`
 

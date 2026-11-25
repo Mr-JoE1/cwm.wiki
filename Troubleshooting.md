@@ -82,7 +82,8 @@ comes from the check's own text, or there is none.
 | `workspace` | the workspace folder is missing | Sessions and memory live there; nothing can be resumed without it. | `cwm init` |
 | `hook-wired` | a session hook is broken | Claude Code runs it when a session starts or ends; it fails until it is fixed. | `cwm init` |
 | `cwm-path` | background service can't find cwm | Its PATH has no cwm folder; Claude Code started the same way (desktop app, IDE) could not run cwm's hooks. | `cwm service install` (macOS), `cwm service install && systemctl --user restart cwm-agent` (Linux), the user-Path PowerShell line from the check (Windows) |
-| `claude` | claude not found | Claude Code is not on PATH or in the usual install folders. | (the install command from the check) |
+| `claude` | claude not found | The desktop app and the VS Code extension do not put claude on PATH; cwm found no standalone CLI. *Since v0.8.1 this is the first row.* | (the install command from the check) |
+| `claude-bundled` | claude comes with an app | *v0.8.1.* cwm uses the copy bundled with the Claude desktop app or the VS Code extension, but it updates with the app; a standalone CLI is more stable. **use this** says which copy cwm uses (nothing is saved). | (the install command from the check) |
 | `claude-binary` | claude is not on your PATH | cwm finds it, but your own terminals and IDEs will not. | (the PATH command from the check) |
 | `claude-reads-from` | claude reads another folder | A persistent CLAUDE_CONFIG_DIR points plain claude and IDEs away from the workspace. Remove the line shown. | (the command from the check) |
 | `migration` | cwm now captures all Claude Code activity | This workspace predates v0.8. Review the migration; nothing moves until you apply it. | `cwm migrate --dry-run` |
@@ -131,7 +132,8 @@ mode, `~/.cwm/workspace` in isolated mode ([Capture vs. Isolated](Capture-vs-Iso
 | `vault` | *v0.8.* The default account's login is saved in the vault, and is also the live login. Checked by existence only (on macOS the Keychain item is looked up without reading the secret, so no prompt) | Warn: `cwm doctor --fix` saves the live login into an empty vault entry, or makes the vault login live when there is none. With neither: `cwm account login <name>`. |
 | `unknown-items` | *v0.8, capture mode.* Top-level items in `~/.claude` that cwm doesn't know | Always `ok` (INFO): *"Claude added X; it stays local"*. Unknown items never sync. |
 | `claude` | cwm can find `claude` (see [Claude Code not found](#claude-code-not-found)) and its version is **≥ 2.1.234** | Warn. Install or upgrade Claude Code. Older versions can't pin session folder names, which isolated mode and parallel accounts use. |
-| `claude-binary` | The exact `claude` file cwm uses, its source (`$CWM_CLAUDE`, `config.toml claude_path`, `PATH`, or *found in a well-known install folder*) and what it answered when probed (`verified: 2.1.319 (Claude Code)`) | `ok` when its folder is on `PATH`. Warn when it is verified but its folder isn't on `PATH`. The line ends with the command that fixes it. |
+| `claude-binary` | The exact `claude` file cwm uses, its source (`$CWM_CLAUDE`, `config.toml claude_path`, `PATH`, or *standalone install, found in a well-known install folder*) and what it answered when probed (`verified: 2.1.319 (Claude Code)`) | `ok` when its folder is on `PATH`. Warn when it is verified but its folder isn't on `PATH`. The line ends with the command that fixes it. |
+| `claude-bundled` | *v0.8.1.* Only a copy bundled with the Claude desktop app or the VS Code extension was found (replaces `claude-binary`) | Warn, never a failure (exit code 0): it works, but updates with the app. The line ends with the standalone install command. No PATH advice: the folder name carries the app version. |
 | `claude-cleared` | A saved `claude_path` stopped being Claude Code and cwm cleared it | Always `ok` (informational). See [A stale or wrong claude binary](#a-stale-or-wrong-claude-binary). |
 | `path-duplicates` | Your `PATH` lists some folders more than once | Always `ok` (informational). See [Duplicate PATH entries](#duplicate-path-entries). |
 | `repos-tsv` | `workspace/repos.tsv` is readable and every line is `name<TAB>url` | `ok` when it doesn't exist and there are no session folders yet. Warn if unreadable or malformed. |
@@ -148,7 +150,7 @@ otherwise.
 
 **Symptoms:** the dashboard shows *"Claude Code is needed first"* when you
 press **Add account** or **Resume**, or a command prints
-`claude (Claude Code) not found on PATH or in … — install it with: …`.
+`claude (Claude Code) not found. The Claude desktop app and the VS Code extension do not put `claude` on PATH. cwm looked on PATH; in install folders (…); in the desktop app (…); in editor extensions (…) — install it with: …`.
 In v0.6.0 the terminal window opened by the dashboard closed before you could
 read this.
 
@@ -163,7 +165,21 @@ read this.
    `/opt/homebrew/bin`, `~/.bun/bin`, `~/.volta/bin`, nvm's node versions;
    on Windows `%USERPROFILE%\.local\bin`, `%LOCALAPPDATA%\Programs\claude`,
    `%LOCALAPPDATA%\AnthropicClaude`, `%APPDATA%\npm`, WinGet links and scoop
-   shims; then `npm prefix -g`.
+   shims; then `npm prefix -g`;
+5. *v0.8.1:* the copy bundled with the **Claude desktop app**:
+   `%APPDATA%\Claude\claude-code\<version>\claude.exe` on Windows (also inside
+   the app package's `LocalCache\Roaming`, and below
+   `%LOCALAPPDATA%\AnthropicClaude\app-<version>\` for older installs),
+   `~/Library/Application Support/Claude/claude-code/<version>/claude` on macOS;
+6. *v0.8.1:* the copy bundled with the **Claude Code extension** for VS Code,
+   VS Code Insiders, Cursor, Windsurf, VSCodium and VS Code Server:
+   `<editor>/extensions/anthropic.claude-code-<version>[-<platform>]/resources/native-binary/claude`
+   (`claude.exe` on Windows) under `~/.vscode`, `~/.vscode-insiders`,
+   `~/.cursor`, `~/.windsurf`, `~/.vscode-oss`, `~/.vscode-server`,
+   `~/.vscode-server-insiders` (on Windows under `%USERPROFILE%`).
+
+For 5 and 6, cwm takes the highest version in each place (compared as
+numbers, so 2.1.319 beats 2.1.99) and checks at most two copies per place.
 
 **Every candidate is checked by what it does, not where it is** (*v0.6.2*).
 cwm runs it with `--version` (5 seconds at most, no input) and only uses it
@@ -177,6 +193,15 @@ When it finds `claude` outside `PATH`, cwm uses it right away, remembers it as
 `claude_path` in `config.toml`, and shows the command that puts its folder on
 `PATH` (dashboard toast with a **Copy** button, `cwm doctor`'s `claude-binary`
 line, and a note from `cwm account add`).
+
+**Only the Claude desktop app or the VS Code extension installed?** Neither
+puts `claude` on `PATH`; each ships its own copy (*v0.8.1*). cwm uses that
+copy, so everything works, and `cwm doctor` warns (`claude-bundled`, exit code
+0). cwm never saves this path as `claude_path` and never suggests putting it
+on `PATH`: the folder carries the app's version and changes with every app
+update, so cwm looks it up again each time. For a `claude` in your own
+terminals, and one that doesn't change under you, install the standalone CLI
+with the command below.
 
 **Not installed?** Use the official installer from the
 [Claude Code setup docs](https://code.claude.com/docs/en/setup):
@@ -222,7 +247,7 @@ the agent's `PATH`.
 ### cwm says a claude is "not Claude Code" (unverified candidate)
 
 **Symptoms:** `cwm doctor` prints
-`warn: claude not found (1 candidate(s) found but not Claude Code: <path>: <reason>)`,
+`FAIL: claude not found. … 1 candidate(s) found but not Claude Code: <path>: <reason> — install Claude Code: …`,
 or the dashboard's claude check lists a candidate with `verified: false`.
 
 cwm found a file called `claude` but it did not answer `--version` like Claude
@@ -324,9 +349,13 @@ See the [troubleshooting table in Device Sync](Device-Sync#troubleshooting-sync)
 
 *v0.6.1.* One report with everything a maintainer needs, redacted for you:
 
-- **Dashboard:** press **copy debug logs** (Health tab, the statusline, the
-  command palette, or the ⋯ / **more** menu on small screens; shortcut `d`). It is copied to the clipboard; if the
-  browser blocks that, a window shows the text, already selected.
+- **Dashboard:** press **report a bug** (*v0.8.1*: the statusline, the Health
+  tab, the About window). It copies the report and opens the bug form in a new
+  tab with your cwm version filled in; paste the report into *Debug logs*.
+  **copy debug logs** (Health tab, the command palette, the ⋯ / **more** menu
+  on small screens; shortcut `d`) only copies it. If the browser blocks the
+  clipboard, the toast offers **copy debug logs** again, or a window shows the
+  text, already selected.
 - **Terminal:** `cwm debug --copy`, or `cwm debug > debug.txt`.
 
 It contains: cwm version and commit, OS and Go version, the agent (pid, port,
@@ -338,19 +367,22 @@ terminal launches, WIP, Syncthing), and the agent's last API errors.
 It never contains your credentials: tokens and values under secret-looking
 keys, 64-character hex strings, e-mail addresses and private keys are
 replaced, your home folder becomes `~`, and your user name is removed from
-paths. Account folders and `.credentials.json` are not read at all. Repo and
-project names, hostnames in log lines and anything unusual you typed can
-still be there, so read it once before posting.
+paths, also from Claude Code's dash-encoded folder names (`F--Home-<user>-…`)
+and from homes on any drive (`F:\Home\<user>\…`) (*v0.8.1*). Session folder
+names are shown as `<project-N>` with their session counts, everywhere in the
+report, so repo names stay out of public issues; `cwm debug --show-projects`
+prints them for local use. Account folders and `.credentials.json` are not
+read at all. Hostnames in log lines and anything unusual you typed can still
+be there, so glance over it before posting.
 
 ## Still stuck?
 
-1. Copy the [debug bundle](#the-debug-bundle) (or run `cwm version` and
-   `cwm doctor --json` on v0.6.0). *Since v0.7.2*, **copy version info** in
-   the dashboard's About window gives the exact build in one line.
-2. Check the [FAQ](FAQ).
-3. Open a [bug report](https://github.com/Mr-JoE1/cwm/issues/new?template=bug_report.yml)
-   and paste it. [Reporting Issues](Reporting-Issues) explains what else to
-   attach and how to redact by hand.
+1. Check the [FAQ](FAQ).
+2. In the dashboard click **report a bug** (*v0.8.1*): it copies the
+   [debug bundle](#the-debug-bundle) and opens the
+   [bug form](https://github.com/Mr-JoE1/cwm/issues/new?template=bug_report.yml).
+   Say what went wrong in 2–3 lines and paste the logs. Without the dashboard:
+   `cwm debug --copy`. [Reporting Issues](Reporting-Issues) has the details.
 
 ---
 

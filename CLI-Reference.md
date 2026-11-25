@@ -434,15 +434,19 @@ checks. The exit code is unchanged: `1` when a check fails. Every check is expla
 names the exact `claude` file cwm uses and how it was found
 (`$CWM_CLAUDE`, `config.toml claude_path`, `PATH`, or a well-known install
 folder), with the command that puts its folder on `PATH` when it isn't.
+*v0.8.1:* the `claude` check is the first line, and when only the copy bundled
+with the Claude desktop app or the VS Code extension is found, a
+`claude-bundled` warning (exit code 0) replaces `claude-binary` and gives the
+standalone install command.
 
 ### `cwm debug`
 
 ```text
-cwm debug [--copy]
+cwm debug [--copy] [--show-projects]
 ```
 
 *v0.6.1.* Prints one plain-text report for bug reports, the same one the
-dashboard's **Copy debug logs** button produces: cwm version and commit, OS,
+dashboard's **report a bug** and **copy debug logs** buttons produce: cwm version and commit, OS,
 Go version, the agent (pid, port, bind, uptime), `cwm service status`, where
 cwm found `claude` and the `PATH` it searched, `config.toml` keys, workspace
 and account names with counts, Syncthing status, `cwm doctor`, about 200 lines
@@ -453,12 +457,14 @@ from your shell's) and its error list.
 The whole report is **redacted** before it is printed: tokens and anything
 under a secret-looking key, 64-character hex strings, e-mail addresses, SSH
 and other private keys, your home folder (shown as `~`) and your user name
-inside paths. Account folders and `.credentials.json` are never read. Read it
-once before you post it anyway.
+inside paths and inside Claude Code's dash-encoded folder names. Session
+folder names are shown as `<project-N>` (*v0.8.1*). Account folders and
+`.credentials.json` are never read. Glance over it before you post it anyway.
 
 | Flag | Meaning |
 |---|---|
-| `--copy` | Put the report on the clipboard instead of printing it: `clip.exe` (Windows), `pbcopy` (macOS), `wl-copy`, `xclip` or `xsel` (Linux, first one installed). If none works, the report is printed and the reason goes to stderr. |
+| `--copy` | Put the report on the clipboard instead of printing it: `clip.exe` (Windows), `pbcopy` (macOS), `wl-copy`, `xclip` or `xsel` (Linux, first one installed). If none works, the report is printed and the reason goes to stderr. Then paste it into the *Debug logs* field of the [bug form](https://github.com/Mr-JoE1/cwm/issues/new?template=bug_report.yml). |
+| `--show-projects` | *v0.8.1.* Print session folder names as they are, for local use. By default each is `<project-N>`: the names are paths, with your user name and repo names in them. |
 
 ```sh
 cwm debug --copy          # then paste into the bug report form
@@ -516,7 +522,7 @@ Views share one data layer with the dashboard API, so the JSON matches the
 | `CWM_SYNCTHING_URL`, `CWM_SYNCTHING_API_KEY` | Point cwm at a non-default Syncthing endpoint |
 | `CWM_SERVICE_DRYRUN=1` | `cwm service` prints plans only |
 | `CWM_CLAUDE` | Use this `claude` executable; it must exist (*v0.6.1*) |
-| `CWM_CLAUDE_NO_SEARCH=1` | Look for `claude` on `PATH` and in the explicit settings only, not in the usual install folders (*v0.6.1*) |
+| `CWM_CLAUDE_NO_SEARCH=1` | Look for `claude` on `PATH` and in the explicit settings only, not in the usual install folders or the copies bundled with the desktop app and the VS Code extension (*v0.6.1*) |
 | `CWM_GLYPHS=ascii\|unicode` | Force ASCII (`ok`, `[x]`, `!`) or Unicode (`✓`, `✗`, `⚠`) in cwm's output; default: ASCII on Windows consoles and pipes that aren't UTF-8 (*v0.6.1*) |
 | `CWM_HOLD_ON_ERROR=1` | Same as `--hold-on-error` |
 | `NO_COLOR`, `CWM_INSTALL_FANCY=1` | Installer colours off / terminal look forced ([Installation](Installation#what-you-will-see)) |

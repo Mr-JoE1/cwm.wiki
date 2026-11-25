@@ -60,8 +60,8 @@ bottom.
   information; click it to open [About](#about-cwm)), the OS and architecture
   (`linux/amd64`), the agent uptime (`agent up 3h12m`) and the listen address
   (`127.0.0.1:47800, localhost only`; it warns with *reachable from the
-  network* when the agent is bound elsewhere). On the right: **copy debug
-  logs**, **? keys** and **by maher** (also opens About). Less important
+  network* when the agent is bound elsewhere). On the right: **report a
+  bug** (*v0.8.1*; **copy debug logs** before), **? keys** and **by maher** (also opens About). Less important
   segments hide on narrow windows.
 
 ## The tabs
@@ -274,22 +274,29 @@ dialog, the palette, or the ⋯ / **more** menus on small screens.
 - **releases:** a `git log --graph`-style timeline, with this build tagged
   *HEAD → this build* and the next planned release tagged *next*.
 
-### Copy debug logs
+### Report a bug and copy debug logs
 
-*v0.6.1.* When something goes wrong, press **copy debug logs**: on the Health
-tab, in the statusline, in the command palette, in the ⋯ or **more** menu on
-small screens, or with the shortcut `d`. The
+*v0.8.1.* When something goes wrong, press **report a bug**: in the
+statusline, at the top of the Health tab, or in the About window. The
 dashboard collects one redacted report (versions, agent and service state,
 where it finds `claude`, config keys, workspace and account names with counts,
 Syncthing, health checks, recent logs and API errors), copies it to the
-clipboard and confirms with *"Debug logs copied (N lines) — paste into a
-GitHub issue"*. If the browser blocks clipboard access, a window shows the
-report already selected, with a **Select all** button. **Report a bug** opens
-the [bug report form](https://github.com/Mr-JoE1/cwm/issues/new?template=bug_report.yml) in a new tab, where the report
-goes into the *Debug logs* field.
+clipboard and opens the
+[bug report form](https://github.com/Mr-JoE1/cwm/issues/new?template=bug_report.yml)
+in a new tab with your cwm version filled in. A toast says *"debug logs
+copied — paste them into the form"*. The form asks one thing, *What went
+wrong?*; the report goes into *Debug logs*. If the browser blocks the
+clipboard, the toast offers **copy debug logs** again; if it blocks the new
+tab, the toast links to the form.
+
+**copy debug logs** (*v0.6.1*: Health tab, command palette, the ⋯ or **more**
+menu on small screens, shortcut `d`) only copies the report. If the browser
+blocks clipboard access, a window shows the report already selected, with a
+**Select all** button.
 
 The report never holds tokens, e-mail addresses, keys or your user name, and
-account folders are never read; still give it a quick read before posting.
+account folders are never read. Session folders appear as `<project-N>`
+(*v0.8.1*). Still glance over it before posting.
 The same report comes from `cwm debug --copy` in a terminal
 ([CLI Reference](CLI-Reference#cwm-debug)).
 

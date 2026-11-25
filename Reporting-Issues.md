@@ -16,43 +16,49 @@ Search [existing issues](https://github.com/Mr-JoE1/cwm/issues?q=is%3Aissue) bef
 
 ## Bug reports
 
-The [bug form](https://github.com/Mr-JoE1/cwm/issues/new?template=bug_report.yml) asks for:
+*Since v0.8.1* the [bug form](https://github.com/Mr-JoE1/cwm/issues/new?template=bug_report.yml) is short:
 
 | Field | Required | Where to get it |
 |---|:---:|---|
-| cwm version | ✅ | `cwm version` |
-| Operating system | ✅ | Linux / Windows / macOS / other |
-| Architecture | ✅ | amd64 or arm64 (`uname -m`; on Windows `$env:PROCESSOR_ARCHITECTURE`) |
-| Install method | ✅ | one-line installer, `.deb`, release archive, `go install`, from source, legacy bash kit |
-| Claude Code version | | `claude --version` |
-| What happened | ✅ | one or two sentences |
-| Steps to reproduce | ✅ | numbered commands or clicks, starting from a known state |
-| Expected / actual behaviour | ✅ | include the **exact** error message |
-| Debug logs (preferred, v0.6.1) | | **Copy debug logs** in the dashboard, or `cwm debug --copy`; redacted automatically |
-| `cwm doctor --json` output | | only if you couldn't attach debug logs; see below, **redacted** |
-| Other logs or terminal output | | see below, **redacted** |
-| Checklist | ✅ | searched for duplicates; removed personal data |
+| What went wrong? | ✅ | what you did and what you saw, in 2–3 lines |
+| Debug logs | | the redacted debug bundle (see below) |
+| cwm version | | filled in by the dashboard's **report a bug**; otherwise `cwm version` |
 
-A good reproduction is short and starts from a clean state. You can often reproduce with a throwaway home directory (`HOME=$(mktemp -d) cwm …`), which also avoids leaking your real paths.
+OS, architecture, install method and the Claude Code version are not asked
+for: the debug logs contain all of them.
+
+**Easiest: in the dashboard click report a bug** (the statusline at the
+bottom, the Health tab, or the About window). It copies the debug logs to the
+clipboard and opens the form in a new tab with your cwm version filled in. A
+toast says *debug logs copied — paste them into the form*; paste them into
+*Debug logs*. If the browser blocks the clipboard, the toast offers
+**copy debug logs** again. If it blocks the new tab, the toast has a link to
+the form.
+
+A good report is short. If you can reproduce it from a clean state, say how;
+a throwaway home directory (`HOME=$(mktemp -d) cwm …`) also avoids leaking
+your real paths.
 
 ## What to attach
 
-**Easiest (v0.6.1): the debug bundle.** In the dashboard press **Copy debug
-logs** (Health tab, the statusline at the bottom, or the ⋯ menu on narrow screens), or run:
+**The debug bundle.** Without the dashboard, run:
 
 ```sh
 cwm debug --copy          # copies the report; prints it if no clipboard tool works
 cwm debug > debug.txt     # or save it and paste the contents
 ```
 
-Paste it into the *Debug logs* field. It already covers items 1, 2 and 4
-below: versions, OS, agent and service state, which `claude` cwm uses, config
-keys, account and project names with counts, Syncthing, doctor, recent logs
-(agent, terminal launches, WIP, Syncthing) and the agent's recent API errors.
-It is redacted automatically (tokens, secrets, e-mails, private keys, home
-folder, user name; credentials are never read). Hostnames, repo names and
-anything unusual you typed may remain, so read it before posting. What it
-contains in detail: [Troubleshooting](Troubleshooting#the-debug-bundle).
+It already covers items 1, 2 and 4 below: versions, OS, agent and service
+state, which `claude` cwm uses and how it found it, config keys, account
+names and project counts, Syncthing, doctor, recent logs (agent, terminal
+launches, WIP, Syncthing) and the agent's recent API errors. It is redacted
+automatically: tokens, secrets, e-mails, private keys, your home folder and
+user name (also inside Claude Code's dash-encoded folder names such as
+`F--Home-<user>-…`); credentials are never read. Session folder names are
+shown as `<project-N>`, so repo names stay out (`cwm debug --show-projects`
+shows them, for local use only). Hostnames and anything unusual you typed may
+remain, so glance over it before posting. What it contains in detail:
+[Troubleshooting](Troubleshooting#the-debug-bundle).
 
 On v0.6.0, or when you can't run it, attach these instead:
 
@@ -134,13 +140,7 @@ Then **read the result once before posting**. Filters miss things: repo names, o
 
 ## Feature requests
 
-The [feature form](https://github.com/Mr-JoE1/cwm/issues/new?template=feature_request.yml) asks for:
-
-- **Problem**: what you are trying to do and what gets in the way today. This matters more than the solution.
-- **Proposed solution**: commands, flags or dashboard changes you have in mind.
-- **Alternatives considered**: workarounds you use now.
-- **Area**: CLI, dashboard, accounts, sync, sessions, MCP, installer/autostart, docs.
-- Whether you would like to implement it yourself (see [Contributing](Contributing)).
+The [feature form](https://github.com/Mr-JoE1/cwm/issues/new?template=feature_request.yml) asks one thing, **What would you like cwm to do?**: what you are trying to do and what gets in the way today. That matters more than the solution. An optional *Anything else* field takes ideas for how it could work, workarounds and links. To implement it yourself, say so (see [Contributing](Contributing)).
 
 Check the [Roadmap](Roadmap) first. Many ideas, such as the in-browser terminal, full CLI parity in the dashboard and usage stats, are already planned. Proposals that conflict with a recorded decision (for example adding a cloud sync service, D6, or Docker support, D28) need a strong case for superseding it.
 
