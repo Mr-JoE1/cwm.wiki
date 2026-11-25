@@ -131,7 +131,7 @@ show a **saved** toast, and reach every open dashboard tab live, including
 changes made with `cwm config set` in a terminal.
 
 <p align="center">
-  <img alt="Settings tab, dark theme: the mode card with capture selected and the resolved paths, the sync items card with one switch per item, and the features card" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v080-settings-dark-1440.png" width="100%">
+  <img alt="Settings tab, dark theme: the full-width mode card with capture selected and the resolved paths, then the sync items and features cards side by side, one switch per row" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v080-settings-dark-1440.png" width="100%">
 </p>
 
 - **mode**: capture or isolated, with what it means and the resolved paths

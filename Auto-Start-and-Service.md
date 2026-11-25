@@ -34,7 +34,9 @@ cwm service install --no-open    # start the agent at login, but don't open the 
 
 The one-line installer runs `cwm service install` for you (skip it with
 `--no-service`). `install` also makes sure an agent is running right away.
-To change the open-at-login choice, run `cwm service install` again with or
+On Linux and macOS the unit/plist also records the `PATH` that `install` runs
+with (cwm's folder first), so the agent finds `cwm` and your tools; run it
+again from your terminal after changing `PATH`. To change the open-at-login choice, run `cwm service install` again with or
 without `--no-open`.
 
 ## Manage it

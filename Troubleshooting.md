@@ -81,6 +81,7 @@ comes from the check's own text, or there is none.
 | `home` | cwm home cannot be found | cwm cannot read or create its home folder. | `cwm init` |
 | `workspace` | the workspace folder is missing | Sessions and memory live there; nothing can be resumed without it. | `cwm init` |
 | `hook-wired` | a session hook is broken | Claude Code runs it when a session starts or ends; it fails until it is fixed. | `cwm init` |
+| `cwm-path` | background service can't find cwm | Its PATH has no cwm folder; Claude Code started the same way (desktop app, IDE) could not run cwm's hooks. | `cwm service install` (macOS), `cwm service install && systemctl --user restart cwm-agent` (Linux), the user-Path PowerShell line from the check (Windows) |
 | `claude` | claude not found | Claude Code is not on PATH or in the usual install folders. | (the install command from the check) |
 | `claude-binary` | claude is not on your PATH | cwm finds it, but your own terminals and IDEs will not. | (the PATH command from the check) |
 | `claude-reads-from` | claude reads another folder | A persistent CLAUDE_CONFIG_DIR points plain claude and IDEs away from the workspace. Remove the line shown. | (the command from the check) |
@@ -121,7 +122,8 @@ mode, `~/.cwm/workspace` in isolated mode ([Capture vs. Isolated](Capture-vs-Iso
 | `migration` | *v0.8.* The config is from v0.8 or later | Warn: run `cwm migrate --dry-run`, then `cwm migrate` ([Migration](Migration)). cwm never migrates on its own. |
 | `settings` | The workspace `settings.json` has cwm's `SessionStart` hook | `ok` when the file doesn't exist yet. Warn without the hook: `cwm doctor --fix`. |
 | `cwm-hooks` | *v0.8.* cwm's hook entries in `settings.json` agree with `features.hooks` (present when on, absent when off) | Warn: `cwm doctor --fix`. |
-| `hook-wired`, `hooks-executable` | Every hook command named in `settings.json` exists and is executable | **FAIL** if a wired hook is missing; warn if it isn't executable (`chmod +x`). `cwm hook …` entries need `cwm` on `PATH`. |
+| `hook-wired`, `hooks-executable` | Every hook command named in `settings.json` exists and is executable | **FAIL** if a wired hook is missing; warn if it isn't executable (`chmod +x`). A bare `cwm hook …` entry that the checker cannot find on its own `PATH` is the separate `cwm-path` warning. |
+| `cwm-path` | The agent (or the shell running `cwm doctor`) finds `cwm` on its `PATH` | warn only; `cwm service install` records the installing `PATH`, cwm's folder first, in the systemd unit / launchd plist (*v0.8*, D97). |
 | `hook-scripts` | Bash-kit hook scripts exist in `workspace/hooks` when `settings.json` wires them | Warn only then. |
 | `stignore` | *v0.8.* The workspace `.stignore` equals the allow-list generated from the `[sync]` switches | Warn: `cwm doctor --fix` rewrites it. Hand edits are overwritten by design. |
 | `mcp-bridge` | *v0.8, once `mcp.json` exists.* Every live `.claude.json` (the default's and each login-only dir's) has the workspace MCP servers | Warn: `cwm doctor --fix`, or wait for the next agent tick. |
