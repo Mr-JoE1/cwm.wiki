@@ -185,7 +185,7 @@ works). The dashboard asks before it changes Syncthing.
 
 ## The Devices tab
 
-The dashboard's third tab (shortcut `3`, `~/cwm/devices`) shows the same data
+The dashboard's fourth tab (shortcut `4` since v0.9.0, `3` before; `~/cwm/devices`) shows the same data
 as `cwm devices`.
 
 <p align="center">

@@ -15,8 +15,10 @@ it makes.
   they are never returned by the dashboard API or `--json` output. The debug
   report redacts them.
 - **The dashboard is local.** It listens on `127.0.0.1` behind a per-user key
-  and loads nothing from the internet.
-- **Stats are local.** *v0.7.1.* The Stats tab and `cwm stats` are computed on
+  and loads nothing from the internet. *v0.9.0:* even its font (JetBrains
+  Mono) is bundled and served by the dashboard itself.
+- **Stats are local.** *v0.7.1.* Activity on Home (the Stats tab before
+  v0.9.0) and `cwm stats` are computed on
   your machine from the transcripts already in the workspace. No Anthropic API
   is called and the numbers are sent nowhere. See [Statistics](Statistics#privacy).
 

@@ -73,7 +73,7 @@ login expired, or to put a different Claude login behind the same name.
 
 ## The Accounts tab
 
-*v0.6.2.* The dashboard's sixth tab (shortcut `6`, `~/cwm/accounts`) manages
+*v0.6.2.* The dashboard's seventh tab (shortcut `7` since v0.9.0, `6` before; `~/cwm/accounts`) manages
 accounts without a terminal of your own. *Since v0.7.2* it is a grid of cards.
 
 <p align="center">

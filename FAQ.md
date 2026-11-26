@@ -74,7 +74,8 @@ stats (v0.7.1) are computed locally from your transcripts and never leave the
 machine. See [Privacy & Data](Privacy-and-Data) for every network connection.
 
 **Can cwm show how much I use Claude Code?**
-Yes, since v0.7.1: the dashboard's **Stats** tab and `cwm stats` count
+Yes, since v0.7.1: **Activity** on the dashboard's Home tab (the Stats tab
+before v0.9.0) and `cwm stats` count
 sessions, messages, tokens, active days and streaks from the transcripts in
 your workspace, per project, model and account, with an *estimated*
 API-equivalent cost at list prices (your plan may be flat-rate). They don't
@@ -134,7 +135,7 @@ No. It binds to `127.0.0.1` by default. Exposing it takes an explicit
 
 **Why does Resume open a separate terminal window?**
 Claude Code is an interactive terminal app. Until a terminal inside the
-dashboard arrives (planned for v0.9), cwm opens a real terminal for it. On a headless machine you get
+dashboard arrives (planned for v0.10), cwm opens a real terminal for it. On a headless machine you get
 the command to copy instead.
 
 **Can I turn off the browser opening at login?**

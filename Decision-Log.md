@@ -1,11 +1,11 @@
-An index of every architectural decision, one line each. The full text, with reasoning, lives in the repo: [docs/PLAN.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/PLAN.md) (D1–D27, D31–D46, D49–D66) and [docs/ARCH-V2.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/ARCH-V2.md#decisions-maintainer-2026-11-18) (D28–D30, D47, D48).
+An index of every architectural decision, one line each. The full text, with reasoning, lives in the repo: [docs/PLAN.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/PLAN.md) (D1–D27, D31–D46, D49–D110) and [docs/ARCH-V2.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/ARCH-V2.md#decisions-maintainer-2026-11-18) (D28–D30, D47, D48).
 
 ## How decisions work
 
 - Decisions are numbered **D1, D2, …** and dated. PLAN.md lists them newest first.
 - A decision is **binding until a newer entry supersedes it**. A superseding entry says so explicitly. Example: D36 supersedes D27's "macOS has no terminal path".
 - Numbers are never reused. D31–D39 (v0.6) and D40–D46 (v0.7) were assigned on parallel branches, so v0.7 started at D40 to avoid collisions.
-- **Adding one:** if your change affects architecture, a security property, a dependency, the sync layout or a public contract (CLI output, `--json` shapes, `/api/*`), add an entry with the **next free number, currently D67**, to `docs/PLAN.md` in the same PR, and cite it in the commit message, e.g. `feat(gui): … (D49)`. See [Contributing](Contributing#design-decisions).
+- **Adding one:** if your change affects architecture, a security property, a dependency, the sync layout or a public contract (CLI output, `--json` shapes, `/api/*`), add an entry with the **next free number, currently D111**, to `docs/PLAN.md` in the same PR, and cite it in the commit message, e.g. `feat(gui): … (D49)`. See [Contributing](Contributing#design-decisions).
 
 | Src | Link |
 |---|---|
@@ -128,6 +128,17 @@ An index of every architectural decision, one line each. The full text, with rea
 | D101 | A migration pauses the running agent (`POST /api/agent/pause`, a renewed lease; option (a)); an agent that can't pause gets "stop it first: cwm service stop"; runtime files (`*.lock`, `agent.lock`, `server.toml`, `cache/`, `session-env`, `shell-snapshots`) are never backed up or rolled back; a locked file is `skipped: locked` unless the plan needs it; incomplete backups are never rollback targets and are cleaned up (`cwm migrate clean`) | PLAN |
 | D102 | A live login no account matches goes to the only account, or the default, when it has no saved login; a new account only when there are none or the identity provably differs; `cwm doctor --fix` saves the vault before migration | PLAN |
 | D103 | Desktop-app copy: `<ver>` and one or two levels below, plus the macOS `claude.app` bundle; newest copy of every family probed first; newest verified version wins, desktop on a tie; empty version folder named in the debug bundle | PLAN |
+
+## v0.9.0 — dashboard UX (2026-11-26)
+
+| # | Decision | Src |
+|---|---|---|
+| D105 | Home replaces the Stats tab: 8 tabs, Home first (keys 1–8, every key from Sessions on moved up by one, a one-time toast); status strip, Continue where you left off, Needs attention, Uncommitted work and Activity (the former Stats tab, loaded last; hidden by `features.stats` off or `display.home_activity = false`); phone bar Home, Sessions, Projects, Health, More; `default_tab "stats"` (and the old default `"sessions"`) → `"home"`, `hidden_tabs "stats"` → `home_activity = false`, `#stats` → Home at Activity, migrated once at agent start | PLAN |
+| D106 | Asset budget 260 KB raw / 75 KB gzip for code (html, css, js, svg) and a separate 60 KB for self-hosted fonts; supersedes D71; enforced by a test and the release gate | PLAN |
+| D107 | v0.9.0 is every P0 and P1 item of the UX brief (B6 included); P2 (HUD card chrome, segmented meters, boot log, small touches, the Effects setting, F6–F10) is v0.9.1; the motion toggle moves into the header menu unchanged | PLAN |
+| D108 | Roadmap: the in-dashboard terminal moves to v0.10; v1.0 is unchanged (the statusline, removing the bash kit, a docs site) | PLAN |
+| D109 | UX checks run on demo data with the repo's own zero-dependency tools (`tools/ux/`, `demo.sh`); captures stay out of git; release bar: phone width = device width, 0 low-contrast text, 0 unnamed controls, 0 console errors | PLAN |
+| D110 | The dashboard runs `cwm doctor --fix` for an allow-list (`POST /api/doctor/fix`: `stignore`, `mcp-bridge`, `cwm-hooks`, `settings`, `vault`; anything else 400); same gates as `/api/migrate/apply`; `?dry_run=1` plan shown before applying; runs under the agent's tick lock (409 while paused); fresh checks returned and a `doctor` change on `/api/events`; installs, service restarts, logins and pairing stay copy-only | PLAN |
 
 ## Planned direction (2026-11-18)
 

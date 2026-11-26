@@ -1,6 +1,6 @@
 Where cwm is, and where it is going. The authoritative plan is [docs/ARCH-V2.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/ARCH-V2.md#new-roadmap). Every row below links back to the decisions behind it ([Decision-Log](Decision-Log)).
 
-**On this page:** [At a glance](#at-a-glance) · [Released](#released) · [v0.7.1 — Stats and activity](#v071--stats-and-activity) · [v0.8 — Everything in the browser](#v08--everything-in-the-browser) · [v1.0 — Launch](#v10--launch) · [Open verification items](#open-verification-items) · [Not planned](#not-planned)
+**On this page:** [At a glance](#at-a-glance) · [Released](#released) · [v0.7.1 — Stats and activity](#v071--stats-and-activity) · [v0.9.0 — Dashboard UX](#v090--dashboard-ux) · [v0.9.1 — Polish](#v091--polish) · [v0.8 — Everything in the browser](#v08--everything-in-the-browser) · [v1.0 — Launch](#v10--launch) · [Open verification items](#open-verification-items) · [Not planned](#not-planned)
 
 ## At a glance
 
@@ -15,12 +15,15 @@ Where cwm is, and where it is going. The authoritative plan is [docs/ARCH-V2.md]
 | v0.7 | Cyber UI + brand: themes, live updates, mobile layout | ✅ released (shipped in `v0.6.0`) |
 | v0.6.x | Windows field fixes, Claude Code lookup, debug bundle; Accounts tab, verified claude, quiet fresh installs | ✅ released (`v0.6.1`, `v0.6.2`) |
 | v0.7.1 | Stats & activity heatmap | ✅ done |
-| v0.8 | Everything in the browser + in-dashboard terminal | 🚧 next |
+| v0.8 | One workspace: capture mode, the credential vault, parallel accounts, the allow-list sync, the Settings tab | ✅ released (`v0.8.0` – `v0.8.4`) |
+| v0.9.0 | Dashboard UX: Home replaces Stats, live status line, run fixes from the dashboard | 🚧 built, release pending |
+| v0.9.1 | Polish: HUD card chrome, segmented meters, boot log, the Effects setting | 🚧 next |
+| v0.10 | In-dashboard terminal (moved from v0.8, then v0.9; D108) | 🗓️ planned |
 | v1.0 | Launch | 🗓️ planned |
 
 ## Released
 
-The [latest release](https://github.com/Mr-JoE1/cwm/releases/latest) has Linux, Windows and macOS archives and `.deb` packages, and the [one-line installers](Installation) install it. Per-release scope: `SPEC.md` (v0.1) and `SPEC-V0.2.md` … `SPEC-V0.7.1.md` in the repo.
+The [latest release](https://github.com/Mr-JoE1/cwm/releases/latest) has Linux, Windows and macOS archives and `.deb` packages, and the [one-line installers](Installation) install it. Per-release scope: `SPEC.md` (v0.1) and `SPEC-V0.2.md` … `SPEC-V0.9.md` in the repo.
 
 **v0.6 — one-line install + always-on** ([SPEC-V0.6](https://github.com/Mr-JoE1/cwm/blob/main/SPEC-V0.6.md), D31–D39, tagged `v0.6.0`): `install.sh` / `install.ps1` with mandatory checksum verification; `cwm agent` with a persistent token and single-instance lock; `cwm dashboard`; `cwm service install|uninstall|status|start|stop|rotate-token` for systemd `--user` + XDG, Task Scheduler and LaunchAgents; `cwmd.exe`; macOS builds and the Terminal.app launcher; `--version`/`-v`; single-dash flags; SSE live updates (`/api/events`), `/healthz`, `/login`.
 
@@ -45,7 +48,26 @@ Local usage statistics, computed only from the session JSONL files already in yo
 
 **Exit test:** numbers match hand-computed golden fixtures exactly; on 1,000 generated sessions a full scan takes < 2 s and a rescan of an unchanged workspace < 200 ms.
 
+*v0.9.0:* the Stats tab became the **Activity** section of Home; its shortcut `7` now selects Accounts.
+
+## v0.9.0 — Dashboard UX
+
+**Status: done** ([SPEC-V0.9](https://github.com/Mr-JoE1/cwm/blob/main/SPEC-V0.9.md), D105–D110). Every P0 and P1 item of the UX brief (D107). User docs: [Dashboard Tour](Dashboard-Tour).
+
+- **Home replaces the Stats tab** (D105): 8 tabs, Home first (`1`), and every key from Sessions on moved up by one. Home has a status strip, Continue where you left off, Needs attention, Uncommitted work and **Activity**, the former Stats tab, which loads last. `default_tab = "stats"`, `"stats"` in `hidden_tabs` and `#stats` links are migrated once; the phone bar is Home, Sessions, Projects, Health, More
+- **Run fixes from the dashboard** (D110): `POST /api/doctor/fix` runs `cwm doctor --fix` for an allow-list of checks, with a dry-run plan first; everything else stays copy-only ("run in terminal")
+- a live, powerline-style **status line**; a slim header with theme and motion in the ⋯ menu; **JetBrains Mono** bundled (SIL OFL 1.1)
+- real first prompts and short project names in Sessions and `cwm sessions`; clearer Activity charts
+- phone width, focus rings, named Health toggles, palette contrast and other accessibility fixes, checked on demo data with the repo's own tools (D109)
+- a larger asset budget: 260 KB raw / 75 KB gzip for code, 60 KB for fonts (D106)
+
+## v0.9.1 — Polish
+
+The P2 items of the UX brief (D107): HUD card chrome, segmented meters, the boot log, small touches, and an **Effects** setting that replaces the motion toggle.
+
 ## v0.8 — Everything in the browser
+
+*Status: moved.* v0.8 shipped one workspace instead; the in-dashboard terminal and the rest of this plan moved to v0.9 and, with D108, to **v0.10**.
 
 **D47:** the browser dashboard becomes the only user interface. The CLI stays for scripting and power users, but every action gets a web equivalent.
 
@@ -58,7 +80,7 @@ Local usage statistics, computed only from the session JSONL files already in yo
 
 ## v1.0 — Launch
 
-- Items carried over from the original v0.6 plan: a statusline, scheduled-task portability, doctor extensions
+- Items carried over from the original v0.6 plan: a statusline, scheduled-task portability, doctor extensions (D108: v1.0 is unchanged)
 - the legacy v0.1 bash kit is removed (`bin/`, `hooks/`, `templates/`, `bootstrap.*`, `tests/test.sh`)
 - a docs site
 - winget packaging (deferred from D25)

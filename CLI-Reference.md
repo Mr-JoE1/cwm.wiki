@@ -369,7 +369,7 @@ cwm config list [--json] | get <key> | set <key> <value>
 *v0.8.* Every setting: `mode`, `sync.<item>` (one per synced item),
 `features.*` (`hooks`, `handoff_push`, `stats`, `autostart`,
 `open_dashboard_at_login`, `private_sync`, `update_check`, `path_mirror`),
-`display.hidden_tabs`, `display.default_tab` and `link_mode`. Bools take
+`display.hidden_tabs`, `display.default_tab`, `display.home_activity` (*v0.9*) and `link_mode`. Bools take
 `on`/`off`; lists are comma-separated. `set` runs the same side effects as the
 dashboard's Settings tab (regenerating `.stignore`, installing or removing the
 service, Syncthing changes); put the global `--dry-run` before `config` to see them first.

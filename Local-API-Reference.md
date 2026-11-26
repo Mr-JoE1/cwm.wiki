@@ -163,7 +163,7 @@ What the setup wizard needs. An unreachable Syncthing is normal before pairing, 
 | `deviceID` | string, omitted when Syncthing is unreachable | this device's Syncthing ID |
 | `paired` | int | configured peers other than this device |
 | `syncthing` | bool | the local Syncthing API answered |
-| `stats` | bool (*v0.8*) | `false` while `features.stats` is off: the page hides the Stats tab |
+| `stats` | bool (*v0.8*) | `false` while `features.stats` is off: the page hides Home's Activity section (*v0.9.0*; the Stats tab before) |
 | `claude` | object (*v0.6.1*) | `{found, path?, onPath, pathHint?, install, error?}`: the wizard's view of the claude lookup, cached for 5 s. Full details: [`/api/claude`](#get-apiclaude). |
 
 `500` when the config cannot be read.
@@ -257,7 +257,7 @@ Same data as `cwm doctor --json`. **Never runs the SSH probe** (`--net`): the da
   { "name": "wip-log", "status": "ok", "detail": "WIP log tail (last 3 lines of logs/wip.log):", "lines": ["…"] } ]
 ```
 
-`status` is `ok`, `warn` or `fail`. `lines` is optional. The check names are listed on [Troubleshooting](Troubleshooting).
+`status` is `ok`, `warn` or `fail`. `lines` is optional. The check names are listed on [Troubleshooting](Troubleshooting). *v0.9.0:* some of them can be fixed with [`POST /api/doctor/fix`](#post-apidoctorfix).
 
 ### `GET /api/csrf`
 
@@ -516,6 +516,40 @@ With `dry_run: true` nothing is saved: `saved` is `false` and `notes` say what w
 
 *v0.8.* Request: `{ "to": "capture" | "isolated" }`. Starts the migration in the background and answers **`202`** `{ "started": true, "to": "isolated" }`; follow it with [`GET /api/migrate`](#get-apimigrate). `400` invalid target, `409` a migration is already running. *v0.8.3:* the agent's upkeep is paused while it runs; `409` also when `cwm migrate` holds the pause.
 
+### `POST /api/doctor/fix`
+
+*v0.9.0* (D110). Runs what `cwm doctor --fix` does, for the named checks only. It never runs a command or text from the client. The dashboard's **Run** buttons on Health and Home use it.
+
+Request: `{ "checks": ["vault"] }`. Gates are the same as [`/api/migrate/apply`](#post-apimigrateapply): auth, the `X-CWM-CSRF` header, a JSON body, and one action at a time.
+
+| Rule | Failure |
+|---|---|
+| every name is on the allow-list: `stignore`, `mcp-bridge`, `cwm-hooks`, `settings`, `vault` (one unknown name rejects the request, nothing runs) | `400` |
+| at least 1 and at most 16 names | `400` |
+| auth (cookie or Bearer) | `401` |
+| `X-CWM-CSRF` header | `403` |
+| the agent's upkeep is not paused (a migration holds it) | `409` (apply only) |
+
+**`?dry_run=1`** returns the plan and changes nothing (no event either):
+
+```json
+{ "dry_run": true,
+  "results": [ { "name": "vault", "status": "planned", "detail": "would save the live login into the default account's vault entry, or put the saved login live when there is none" },
+               { "name": "cwm-hooks", "status": "skipped", "detail": "features.hooks is off, so the fix pass leaves settings.json alone; …" } ] }
+```
+
+Each result is `planned` or `skipped` with the reason: a pre-v0.8 config waits for its migration (only `vault` can run), `features.hooks` is off (`cwm-hooks`, `settings`), or there is no default account (`vault`).
+
+**Apply** (no `dry_run`) runs the same pass as the CLI: one maintenance tick, then the vault save and install. It runs under the agent's tick lock, so it never overlaps the minute tick.
+
+```json
+{ "dry_run": false,
+  "results": [ { "name": "vault", "status": "ok", "detail": "fixed" } ],
+  "checks": [ { "name": "workspace", "status": "ok", "detail": "…" }, … ] }
+```
+
+Each check comes back `ok`, `failed` with the fresh doctor detail, or `skipped`. `checks` is the full fresh [`/api/doctor`](#get-apidoctor) list, so a page can update its badge at once. An apply also bumps the snapshot's `doctor` counter, so every open page gets a `doctor` change on [`/api/events`](#live-events-sse). `200` on success, `400`, `401`, `403`, `409` as above.
+
 ### `POST /api/agent/pause`
 
 *v0.8.3.* Request: `{ "holder": "cli-4242", "why": "cwm migrate", "seconds": 120 }`. Pauses the agent's upkeep tick (path mirror, MCP bridge, conflict watcher, `.stignore`) for a lease of `seconds` (default 120, at most 600) and answers `200` `{ "paused": true, "seconds": 120 }` once no tick is running. The same holder renews the lease by posting again; `cwm migrate` and `cwm migrate rollback` do so every 30 s. `400` without a holder; `409` while another holder (the dashboard's own migration) has it. It does not wait for the action lock, so it answers at once during a dashboard migration.
@@ -598,10 +632,10 @@ data: {"changed":["sessions"],"snapshot":{…}}
 
 ```json
 { "initialized": true, "accounts": ["main", "work"], "logins": ["main=done", "work=in_progress"],
-  "projects": 3, "sessions": 57, "newestSession": "2026-11-18T08:59:12Z", "stats": "190/3712405/1795186600000", "settings": "…" }
+  "projects": 3, "sessions": 57, "newestSession": "2026-11-18T08:59:12Z", "stats": "190/3712405/1795186600000", "settings": "…", "doctor": 1 }
 ```
 
-`logins` (*v0.6.2*) is `name=login_status` per account, so a login finishing in its terminal reaches every open dashboard as an `accounts` change. `stats` (*v0.7.1*) is an opaque fingerprint of the stats engine's all-time totals (messages, tokens, last activity), read from its cached index: building the snapshot never scans, it only nudges the 60-second background refresh. It is omitted until the first scan has finished. Compare it for equality only. `settings` (*v0.8*) fingerprints `config.toml`, so a change made with `cwm config set` or in another tab reaches every open page. `changed` lists the sections that differ, in this order: `initialized`, `accounts`, `projects`, `sessions`, `stats`, `settings`; on `"stats"` the dashboard refetches [`/api/stats`](#get-apistats), on `"settings"` [`/api/settings`](#get-apisettings). `newestSession` is omitted when there are none. Streams end when the client disconnects, the agent shuts down, or the token is rotated.
+`logins` (*v0.6.2*) is `name=login_status` per account, so a login finishing in its terminal reaches every open dashboard as an `accounts` change. `stats` (*v0.7.1*) is an opaque fingerprint of the stats engine's all-time totals (messages, tokens, last activity), read from its cached index: building the snapshot never scans, it only nudges the 60-second background refresh. It is omitted until the first scan has finished. Compare it for equality only. `settings` (*v0.8*) fingerprints `config.toml`, so a change made with `cwm config set` or in another tab reaches every open page. `doctor` (*v0.9.0*) counts the fixes run with [`POST /api/doctor/fix`](#post-apidoctorfix); it is omitted while zero. `changed` lists the sections that differ, in this order: `initialized`, `accounts`, `projects`, `sessions`, `stats`, `settings`, `doctor`; on `"stats"` the dashboard refetches [`/api/stats`](#get-apistats), on `"settings"` [`/api/settings`](#get-apisettings), on `"doctor"` [`/api/doctor`](#get-apidoctor) (Health and Home). `newestSession` is omitted when there are none. Streams end when the client disconnects, the agent shuts down, or the token is rotated.
 
 ## curl examples
 
@@ -632,6 +666,13 @@ curl -s -X POST "$BASE/api/pair" \
   -H "X-CWM-CSRF: $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"deviceID":"ABCDEFG...","name":"laptop"}'
+
+# v0.9.0: what would `cwm doctor --fix` do for the vault check? (changes nothing)
+curl -s -X POST "$BASE/api/doctor/fix?dry_run=1" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "X-CWM-CSRF: $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"checks":["vault"]}'
 
 # follow the live feed
 curl -sN -H "Authorization: Bearer $TOKEN" "$BASE/api/events"

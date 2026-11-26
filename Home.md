@@ -33,8 +33,8 @@ your Claude Code setup into a **private workspace** that you own:
   in between, from an allow-list of items. Credentials never sync. Sessions
   resume on another OS or path, and repos clone on demand.
 - **A dashboard that is always there.** A small per-user agent serves a local
-  web dashboard (sessions, projects, devices, handoff, health, accounts,
-  stats, settings) on `127.0.0.1`.
+  web dashboard (home with activity, sessions, projects, devices, handoff,
+  health, accounts, settings) on `127.0.0.1`.
 
 cwm is local-only and sends no telemetry. It is an unofficial community tool,
 and is not affiliated with Anthropic.
@@ -93,7 +93,7 @@ the release's `checksums.txt`. Details, options and manual downloads:
 [Installation](Installation).
 
 <p align="center">
-  <img alt="The cwm dashboard, sessions tab (dark theme): the tmux-style tab bar, sessions grouped by day with resume buttons, and the statusline" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-sessions-dark-1440.png" width="100%">
+  <img alt="The cwm dashboard, Home tab (dark theme): the tab bar, the status strip, Continue where you left off with Resume buttons, Needs attention with Copy and Run, and the live status line" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v090-home-dark.png" width="100%">
 </p>
 
 ## Version status
@@ -103,8 +103,10 @@ the release's `checksums.txt`. Details, options and manual downloads:
 | v0.5 | Released: web dashboard, setup wizard, `.deb` packages |
 | **v0.6.x** | Released (`v0.6.0` – `v0.6.2`): one-line install, always-on agent, autostart, macOS builds, the v0.7 cyber UI, the Accounts tab |
 | **v0.7.x** | Released (`v0.7.1`, `v0.7.2`): stats and an activity heatmap ([Statistics](Statistics)), the tmux-style UI refresh |
-| **v0.8** | In progress: one workspace. Capture mode, the credential vault, parallel accounts, the allow-list sync, cross-device resume, `cwm migrate`, the Settings tab |
-| v0.9 | Next: the in-dashboard terminal |
+| **v0.8.x** | Released (`v0.8.0` – `v0.8.4`): one workspace. Capture mode, the credential vault, parallel accounts, the allow-list sync, cross-device resume, `cwm migrate`, the Settings tab |
+| **v0.9.0** | Release pending: the dashboard UX release. Home replaces the Stats tab, a live status line, Run for `cwm doctor --fix` fixes, phone and accessibility fixes ([Dashboard Tour](Dashboard-Tour)) |
+| v0.9.1 | Next: polish (card chrome, segmented meters, a boot log, the Effects setting) |
+| v0.10 | Planned: the in-dashboard terminal |
 | v1.0 | Planned: launch |
 
 Full details: [Roadmap](Roadmap).

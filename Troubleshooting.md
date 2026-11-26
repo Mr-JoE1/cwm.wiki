@@ -47,12 +47,12 @@ touches a config from before v0.8: migrate first.
 
 ## The Health tab
 
-*Since v0.7.2* the dashboard's Health tab (shortcut `5`, `~/cwm/health`) reads
+*Since v0.7.2* the dashboard's Health tab (shortcut `6` since v0.9.0, `5` before; `~/cwm/health`) reads
 like a boot log. It runs the same checks as `cwm doctor`; the check ids and
 `/api/doctor` are unchanged.
 
 <p align="center">
-  <img alt="Health tab, dark theme: the summary bar, failing and warning checks first with a plain title, a one-line reason and a copyable fix command, passing checks collapsed" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-health-dark-1440.png" width="100%">
+  <img alt="Health tab, dark theme: the summary bar, failing and warning checks first with a plain title, a one-line reason, the fix command with Copy, and Run or run in terminal" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v090-health-dark.png" width="100%">
 </p>
 
 - **Summary first:** *N things to fix* (with *M of N checks passed*) when
@@ -64,6 +64,12 @@ like a boot log. It runs the same checks as `cwm doctor`; the check ids and
   plain title, a one-line reason why it matters, the command that fixes it
   with a **copy** button (copy → copied), and the raw `cwm doctor` text behind
   **details**.
+- **Run** (*v0.9.0*): checks that `cwm doctor --fix` repairs (`stignore`,
+  `mcp-bridge`, `cwm-hooks`, `settings`, `vault`) also get a **Run** button,
+  here and in Home's **Needs attention**. It shows what the fix will do and
+  asks before applying; then the line reads `[  OK  ]` and the check clears,
+  or `[FAILED]` with the reason. Every other fix is marked *run in terminal*.
+  See [Dashboard Tour → Health](Dashboard-Tour#health).
 - The **health** tab badge shows the number of warnings and failures; there is
   no badge when everything passes.
 - **copy debug logs** and **report a bug** sit at the top of the tab.
@@ -379,11 +385,11 @@ See the [troubleshooting table in Device Sync](Device-Sync#troubleshooting-sync)
 
 *v0.6.1.* One report with everything a maintainer needs, redacted for you:
 
-- **Dashboard:** press **report a bug** (*v0.8.1*: the statusline, the Health
-  tab, the About window). It copies the report and opens the bug form in a new
+- **Dashboard:** press **report a bug** (*v0.8.1*: the Health tab, the About
+  window, and *since v0.9.0* the header's ⋯ menu instead of the statusline). It copies the report and opens the bug form in a new
   tab with your cwm version filled in; paste the report into *Debug logs*.
-  **copy debug logs** (Health tab, the command palette, the ⋯ / **more** menu
-  on small screens; shortcut `d`) only copies it. If the browser blocks the
+  **copy debug logs** (Health tab, the command palette, the header's ⋯ menu,
+  the **more** sheet on a phone; shortcut `d`) only copies it. If the browser blocks the
   clipboard, the toast offers **copy debug logs** again, or a window shows the
   text, already selected.
 - **Terminal:** `cwm debug --copy`, or `cwm debug > debug.txt`.

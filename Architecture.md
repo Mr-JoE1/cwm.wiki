@@ -15,14 +15,14 @@ The ARCH-V2 target architecture. Everything except `internal/webterm` exists on 
                  │                   persistent token, single-instance lock          │
                  │ internal/service  autostart per OS (systemd-user / schtasks /     │
                  │                   LaunchAgent) + "open browser at login"          │
-                 │ internal/webterm  (v0.9) PTY ⇄ WebSocket terminal in dashboard    │
+                 │ internal/webterm  (v0.10) PTY ⇄ WebSocket terminal in dashboard   │
                  │ internal/gui/web  cyber UI: tokens, themes, canvas bg, logo       │
                  │ existing: status, sessions, accounts, workspace, syncengine, …    │
                  └───────────────────────────────────────────────────────────────────┘
 ```
 
 > [!NOTE]
-> **Planned:** `internal/webterm` (in-dashboard terminal, moved to v0.9 by the v0.8 spec, D30/D47). See [Roadmap](Roadmap). `internal/stats` (v0.7.1, D48, D60–D64) is done.
+> **Planned:** `internal/webterm` (in-dashboard terminal, moved to v0.9 by the v0.8 spec and to v0.10 by D108, D30/D47). See [Roadmap](Roadmap). `internal/stats` (v0.7.1, D48, D60–D64) is done.
 
 Design principles that shape every package:
 
@@ -147,7 +147,7 @@ second launch / cwm dashboard ──▶ GET /api/agent with the token ──▶ 
 
 - **`cwm gui`** is the same agent in the foreground with the browser opened. It refuses `--bind`.
 - **`cwmd.exe`** (D35, Windows only) is `cmd/cwmd` linked with `-H=windowsgui`. It runs the sibling `cwm.exe` with a hidden console (`CREATE_NO_WINDOW`) so child processes (git, syncthing, `claude --version`) never flash windows. Output goes to `logs/agent.log`, and failures show a message box. Double-clicking `cwm.exe` from Explorer runs `cwm dashboard` instead of flashing the help.
-- **Terminal windows (D27/D36).** Interactive work (Claude login, `claude` itself) runs in a real terminal opened by `internal/gui/term` from an argv array, never a shell string. The in-dashboard terminal (D47) moved to v0.9.
+- **Terminal windows (D27/D36).** Interactive work (Claude login, `claude` itself) runs in a real terminal opened by `internal/gui/term` from an argv array, never a shell string. The in-dashboard terminal (D47) moved to v0.9, then to v0.10 (D108).
 
 > [!IMPORTANT]
 > Autostart on real Windows and macOS hardware, and real desktop terminal windows opened from the dashboard, are **not yet verified**. All checks so far ran in CI, headless, or with fake launchers and runners. See [Roadmap](Roadmap#open-verification-items).

@@ -27,8 +27,8 @@ Search [existing issues](https://github.com/Mr-JoE1/cwm/issues?q=is%3Aissue) bef
 OS, architecture, install method and the Claude Code version are not asked
 for: the debug logs contain all of them.
 
-**Easiest: in the dashboard click report a bug** (the statusline at the
-bottom, the Health tab, or the About window). It copies the debug logs to the
+**Easiest: in the dashboard click report a bug** (the header's ⋯ menu,
+the Health tab, or the About window; before v0.9.0 also the statusline). It copies the debug logs to the
 clipboard and opens the form in a new tab with your cwm version filled in. A
 toast says *debug logs copied — paste them into the form*; paste them into
 *Debug logs*. If the browser blocks the clipboard, the toast offers

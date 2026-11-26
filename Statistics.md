@@ -12,26 +12,37 @@ The same numbers appear in three places:
 
 | Where | What |
 |---|---|
-| The dashboard's **stats** tab (shortcut `7`) | KPI cards, an activity heatmap for the last 12 months, top projects / models / accounts, token kinds, a 30-day trend. See [Dashboard Tour → Stats](Dashboard-Tour#the-stats-tab). |
+| **Activity**, at the bottom of the dashboard's **Home** tab (*v0.9.0*; the Stats tab before) | KPI cards, an activity heatmap for the last 12 months, top projects / models / accounts, token kinds, a 30-day trend. See [Dashboard Tour → Activity](Dashboard-Tour#activity). |
 | `cwm stats` | A table in the terminal, or `--json` for scripts. See [below](#cwm-stats). |
 | `GET /api/stats` | The JSON behind both. See [Local API Reference](Local-API-Reference#get-apistats). |
 
+*v0.9.0:* the Stats tab and its shortcut `7` are gone. Its content is the
+Activity section on Home (`1`), and old `#stats` links open Home scrolled to
+it. Activity loads after the rest of Home, and is hidden while
+`features.stats` is off (nothing is scanned) or `display.home_activity` is
+`false`. A config that hid the Stats tab (`"stats"` in `display.hidden_tabs`)
+gets `display.home_activity = false` instead, once, when the agent starts.
+
 <p align="center">
-  <img alt="Stats tab, dark theme: KPI cards with the ≈ cost estimate, the activity heatmap for the last 12 months, top projects and models as solid bars, and the billed and cache token bars" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-stats-dark-1440.png" width="100%">
+  <img alt="Activity on Home, dark theme: the range selector on the KPI row, KPI cards with the ≈ cost estimate and the price date, and the activity heatmap for the last 12 months" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v090-activity-dark.png" width="100%">
 </p>
 
 ### What the range changes in the dashboard
 
 *Since v0.7.2:*
 
-- The **range** selector (7d / 30d / 90d / 1y / all) drives the KPI cards and
+- The **range** selector (7d / 30d / 90d / 1y / All) drives the KPI cards and
   the breakdowns (top projects, top models, token kinds, accounts) only.
-- The **heatmap** is always titled *activity, last 12 months* and always
+  *Since v0.9.0* it sits on the KPI row, labelled *Totals for*.
+- The **heatmap** is always titled *Activity, last 12 months* and always
   shows the last 12 months, whatever range you pick. The **tokens, last 30
-  days** trend always shows 30 days.
+  days** trend always shows 30 days (*since v0.9.0* with an axis).
 - **Token kinds** are two bars: **billed** (input + output) and **cache**
   (cache write + cache read). Each bar shows its split, for example *input
-  2.7k · output 105k*, and its share of all tokens.
+  2.7k · output 105k*, and its share of all tokens. *Since v0.9.0* the two are
+  segments of one 100% bar, with the split listed below it.
+- *Since v0.9.0* models read like *Opus 5.5*, and the price date and any
+  unpriced models are spelled out under the KPI cards.
 - **est. cost** is shown as `≈ $3.61` in neutral strong text, never in a
   warning or success colour; per-model shares read `≈ $1.20 est.`.
 - Bars are solid, in one colour, with a rounded end.
