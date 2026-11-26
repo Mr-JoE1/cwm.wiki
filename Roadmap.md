@@ -16,7 +16,7 @@ Where cwm is, and where it is going. The authoritative plan is [docs/ARCH-V2.md]
 | v0.6.x | Windows field fixes, Claude Code lookup, debug bundle; Accounts tab, verified claude, quiet fresh installs | ✅ released (`v0.6.1`, `v0.6.2`) |
 | v0.7.1 | Stats & activity heatmap | ✅ done |
 | v0.8 | One workspace: capture mode, the credential vault, parallel accounts, the allow-list sync, the Settings tab | ✅ released (`v0.8.0` – `v0.8.4`) |
-| v0.9.0 | Dashboard UX: Home replaces Stats, live status line, run fixes from the dashboard | 🚧 built, release pending |
+| v0.9.0 | Dashboard UX: Home replaces Stats, live status line, run fixes from the dashboard | 🚧 built, released |
 | v0.9.1 | Polish: HUD card chrome, segmented meters, boot log, the Effects setting | 🚧 next |
 | v0.10 | In-dashboard terminal (moved from v0.8, then v0.9; D108) | 🗓️ planned |
 | v1.0 | Launch | 🗓️ planned |
