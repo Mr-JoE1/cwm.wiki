@@ -159,6 +159,34 @@ In capture mode this is the way to resume a session from another device:
 In isolated mode, with `features.path_mirror` off, or on a config from
 before v0.8, it runs `cwm open <project> new --resume <id>` instead.
 
+### Which Claude opens a session (*v0.9.1*)
+
+The `launch.claude` setting decides what **Resume** and **Start claude** open,
+in the dashboard and in `cwm sessions resume` / `cwm run`:
+
+| Value | Opens |
+|---|---|
+| `auto` (default) | A terminal running the claude `cwm doctor` shows, by full path: the newest working copy, standalone or bundled with an app. No `claude` on `PATH` needed. |
+| `cli` | A terminal running a standalone Claude Code CLI only. Without one it stops and prints the install command. |
+| `vscode` | The session's folder in VS Code (or Cursor, Windsurf, VSCodium: the first editor with the Claude Code extension), then resumes the session in a Claude Code tab through the extension's `vscode://anthropic.claude-code/open?session=<id>` link. Needs capture mode. The toast also offers `claude --resume <id>` to copy. |
+| `desktop` | The Claude desktop app, via `claude --desktop --resume <id>` (Claude Code 2.1.285 or later; macOS and x64 Windows). Elsewhere it opens the app in the session's folder and says it can't resume the session directly. |
+
+```sh
+cwm config set launch.claude vscode
+cwm sessions resume 3f2c81a4 --with desktop   # one launch only
+cwm run --with cli
+```
+
+An option that can't work on this machine is shown disabled in Settings →
+**Opening sessions**, with the reason (not installed, needs capture mode, no
+graphical session, only bundled copies). The ▾ next to a Resume or Start
+claude button picks another option for that click; on a phone, long-press
+the row.
+
+<p align="center">
+  <img alt="Sessions tab, light theme: the ▾ menu next to Resume lists Auto, Claude Code CLI, VS Code and Claude desktop app, each disabled here with its reason" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v091-open-with-light.png" width="100%">
+</p>
+
 In the dashboard, every row on the **Sessions** tab has a **Resume** button that
 opens a terminal window running that same command; in capture mode it runs
 `cwm sessions resume <id>` ([Dashboard Tour](Dashboard-Tour#resume-from-the-browser)).

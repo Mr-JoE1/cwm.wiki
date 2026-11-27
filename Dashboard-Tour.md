@@ -61,9 +61,10 @@ header down.
 - **Page titles** are shell paths: `~/cwm/home`, `~/cwm/health`, and so on.
 - **Header** (*v0.9.0*): the logo, **Refresh** and a ⋯ menu. The menu holds
   the theme control (**Auto / Dark / Light**, auto follows the system), the
-  **motion** toggle for the animated background, **Copy debug logs**, **Report
+  **Effects** control (*v0.9.1*: **Off / Subtle / Full**; the motion toggle
+  before), **Copy debug logs**, **Report
   a bug**, the command palette, the keyboard shortcuts and **About cwm**. The
-  keys `t` and `b` still cycle the theme and toggle motion.
+  keys `t` and `b` cycle the theme and switch Effects between Full and Off.
 - **Status line** (bottom, *v0.9.0*): one live line styled like a powerline.
   On the left: the version (`cwm v0.9.0`, or `dev build <commit>`; click it to
   open [About](#about-cwm)), the current section (`~/cwm/home`), health
@@ -107,7 +108,7 @@ and the CLI (`cwm wip`) keep their names. *v0.9.0:* old `#stats` links open
 
 | Projects (light theme) | Sessions (dark theme) |
 |---|---|
-| <img alt="Projects tab, light theme: session folders with session counts, bars and last activity" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-projects-light-1440.png"> | <img alt="Sessions tab, dark theme: sessions grouped by day with the real first prompt, short project names and Resume on every row" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v090-sessions-dark.png"> |
+| <img alt="Projects tab, light theme: session folders with session counts, bars and last activity" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v072-projects-light-1440.png"> | <img alt="Sessions tab, dark theme: sessions grouped by day in fixed-width columns, one-line prompts with an ellipsis, short project names and Resume with a ▾ on every row" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v091-sessions-dark.png"> |
 
 | Handoff (dark theme) | Devices (dark theme) |
 |---|---|
@@ -122,6 +123,10 @@ columns with nothing in them are hidden, and each session shows its real first
 prompt (current Claude Code transcripts used to read *(no prompt)*; slash
 commands read `/name args`). Project names are shortened (`~/…`, `WSL/…`,
 `…/OneDrive/…`), with the full path on hover; `cwm sessions` does the same.
+*v0.9.1:* columns have fixed widths, so rows and day groups line up. A long
+prompt is one line with an ellipsis and the full text on hover (two lines
+on phone cards). The ▾ next to **Resume** picks which Claude opens that
+session (see [Sessions and Resume](Sessions-and-Resume#which-claude-opens-a-session-v091)).
 Rows are keyboard stops: `↑` `↓` move between them and Enter resumes. A filter
 with no hits says *no sessions match "foo"* with a **clear filter** button.
 
@@ -274,7 +279,7 @@ show a **saved** toast, and reach every open dashboard tab live, including
 changes made with `cwm config set` in a terminal.
 
 <p align="center">
-  <img alt="Settings tab, dark theme: the full-width mode card with capture selected and the resolved paths, then the sync items and features cards side by side, one switch per row" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v090-settings-dark.png" width="100%">
+  <img alt="Settings tab, dark theme: the full-width mode card with capture selected and the resolved paths, then the sync items and features cards side by side, one switch per row, then Opening sessions with the four launch.claude options" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v091-settings-dark.png" width="100%">
 </p>
 
 - **mode**: capture or isolated, with what it means and the resolved paths
@@ -411,8 +416,11 @@ The **pair a device** form on the Devices tab runs the same pairing code as
 - **Animated background:** a subtle particle network behind the content. It
   runs at no more than 30 fps, pauses when the tab is hidden, freezes after
   30 seconds without input, and shows a still frame if your system asks for
-  reduced motion. The **motion** toggle in the ⋯ menu (or `b`) turns it off; with reduced
-  motion the dashboard plays no animations at all.
+  reduced motion. *v0.9.1:* **Effects** in the ⋯ menu sets the level. **Off** has no
+  background, and **Subtle** shows a still frame. **Full** adds the animation, HUD corners on
+  Home and Activity cards, segmented meters, KPIs that count up, and a short boot log
+  (only what the agent really answered) on the first load of a browser session. The old
+  on/off choice carries over as Full/Off. With reduced motion, Effects stops at Subtle.
 - **Toasts** report the result of every action. A "no terminal" toast stays
   until you close it and carries the command to copy; so do the Claude Code
   install and `PATH` toasts (v0.6.1).
@@ -428,7 +436,7 @@ The **pair a device** form on the Devices tab runs the same pairing code as
 
 | Phone (*v0.9.0*) |
 |---|
-| <img alt="Sessions tab on a phone, dark theme: sessions as cards with Resume, above the bottom bar with Home, Sessions, Projects, Health and More" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v090-sessions-mobile-dark.png" width="260"> |
+| <img alt="Sessions tab on a phone, dark theme: sessions as cards with Resume, above the bottom bar with Home, Sessions, Projects, Health and More" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v091-sessions-mobile-dark.png" width="260"> |
 
 ## Live updates
 
@@ -452,7 +460,7 @@ Press `?` (or **? keys** in the status line) to see them.
 | `←` `→` `↑` `↓` | Move between days in the Activity heatmap on Home (*v0.7.1*) |
 | `/` | Filter sessions |
 | `t` | Cycle theme (system → dark → light) |
-| `b` | Motion (animated background) on / off |
+| `b` | Effects Full / Off (*v0.9.1*; motion on/off before) |
 | `r` | Refresh the current tab |
 | `d` | Copy debug logs (v0.6.1) |
 | `?` | This help |

@@ -1,11 +1,11 @@
-An index of every architectural decision, one line each. The full text, with reasoning, lives in the repo: [docs/PLAN.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/PLAN.md) (D1–D27, D31–D46, D49–D110) and [docs/ARCH-V2.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/ARCH-V2.md#decisions-maintainer-2026-11-18) (D28–D30, D47, D48).
+An index of every architectural decision, one line each. The full text, with reasoning, lives in the repo: [docs/PLAN.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/PLAN.md) (D1–D27, D31–D46, D49–D116) and [docs/ARCH-V2.md](https://github.com/Mr-JoE1/cwm/blob/main/docs/ARCH-V2.md#decisions-maintainer-2026-11-18) (D28–D30, D47, D48).
 
 ## How decisions work
 
 - Decisions are numbered **D1, D2, …** and dated. PLAN.md lists them newest first.
 - A decision is **binding until a newer entry supersedes it**. A superseding entry says so explicitly. Example: D36 supersedes D27's "macOS has no terminal path".
 - Numbers are never reused. D31–D39 (v0.6) and D40–D46 (v0.7) were assigned on parallel branches, so v0.7 started at D40 to avoid collisions.
-- **Adding one:** if your change affects architecture, a security property, a dependency, the sync layout or a public contract (CLI output, `--json` shapes, `/api/*`), add an entry with the **next free number, currently D111**, to `docs/PLAN.md` in the same PR, and cite it in the commit message, e.g. `feat(gui): … (D49)`. See [Contributing](Contributing#design-decisions).
+- **Adding one:** if your change affects architecture, a security property, a dependency, the sync layout or a public contract (CLI output, `--json` shapes, `/api/*`), add an entry with the **next free number, currently D117**, to `docs/PLAN.md` in the same PR, and cite it in the commit message, e.g. `feat(gui): … (D49)`. See [Contributing](Contributing#design-decisions).
 
 | Src | Link |
 |---|---|
@@ -139,6 +139,16 @@ An index of every architectural decision, one line each. The full text, with rea
 | D108 | Roadmap: the in-dashboard terminal moves to v0.10; v1.0 is unchanged (the statusline, removing the bash kit, a docs site) | PLAN |
 | D109 | UX checks run on demo data with the repo's own zero-dependency tools (`tools/ux/`, `demo.sh`); captures stay out of git; release bar: phone width = device width, 0 low-contrast text, 0 unnamed controls, 0 console errors | PLAN |
 | D110 | The dashboard runs `cwm doctor --fix` for an allow-list (`POST /api/doctor/fix`: `stignore`, `mcp-bridge`, `cwm-hooks`, `settings`, `vault`; anything else 400); same gates as `/api/migrate/apply`; `?dry_run=1` plan shown before applying; runs under the agent's tick lock (409 while paused); fresh checks returned and a `doctor` change on `/api/events`; installs, service restarts, logins and pairing stay copy-only | PLAN |
+
+## v0.9.1 (2026-11-27)
+
+| # | Decision | Src |
+|---|---|---|
+| D112 | The Microsoft Store desktop app is its own source (`desktop-app-store`): `%LOCALAPPDATA%\Claude-Data\claude_*\claude-code\<ver>\{,*\}claude.exe` and the package's `LocalCache\Roaming\Claude\claude-code`; newest build dir by mtime; `WindowsApps\…\Claude.exe` never probed; the debug bundle notes an installed Store app with no copy yet | PLAN |
+| D113 | `launch.claude` = `auto` (resolved claude by absolute path, in a terminal) \| `cli` (standalone only) \| `vscode` (open the folder, then `vscode://anthropic.claude-code/open?session=<id>`) \| `desktop` (`claude --desktop --resume`, else `claude://code/new?folder=`, labelled); `--with` on `cwm sessions resume` and `cwm run`; `with` on the launch endpoints is allow-listed (400) and an unavailable option is 424; argv arrays only | PLAN |
+| D114 | Effects is Off / Subtle / Full and replaces the motion toggle (on→Full, off→Off); reduced motion caps it at Subtle; HUD chrome, LED meters, count-up KPIs and the boot log are Full only | PLAN |
+| D115 | The sessions table uses `table-layout:fixed` from 721 px up, with one-line prompts and the full prompt in the title; phone cards and Continue clamp to two lines | PLAN |
+| D116 | v0.9.1 ships when a full capture shows 0 regressions against the v0.9.0 audit | PLAN |
 
 ## Planned direction (2026-11-18)
 

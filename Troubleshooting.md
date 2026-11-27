@@ -90,6 +90,7 @@ comes from the check's own text, or there is none.
 | `cwm-path` | background service can't find cwm | Its PATH has no cwm folder; Claude Code started the same way (desktop app, IDE) could not run cwm's hooks. | `cwm service install` (macOS), `cwm service install && systemctl --user restart cwm-agent` (Linux), the user-Path PowerShell line from the check (Windows) |
 | `claude` | claude not found | The desktop app and the VS Code extension do not put claude on PATH; cwm found no standalone CLI. *Since v0.8.1 this is the first row.* | (the install command from the check) |
 | `claude-bundled` | claude comes with an app | *v0.8.1.* cwm uses the copy bundled with the Claude desktop app or the VS Code extension, but it updates with the app; a standalone CLI is more stable. **use this** says which copy cwm uses (nothing is saved). | (the install command from the check) |
+| `claude` (Windows) | claude not found, with only the Microsoft Store Claude app | *v0.9.1.* The Store build of the desktop app downloads Claude Code the first time its **Code** tab runs a local session, into `%LOCALAPPDATA%\Claude-Data\claude_<id>\claude-code\<version>\<build>\claude.exe`. cwm finds it there ("the Claude desktop app (Microsoft Store)"). Before that first run there is nothing to find, and `cwm debug` notes that the Store app is installed. The app's own `WindowsApps\…\Claude.exe` is the desktop app, not Claude Code, so cwm never runs it. | Open the app's **Code** tab once and start a local session, then `cwm doctor`; or install the standalone CLI |
 | `claude-binary` | claude is not on your PATH | cwm finds it, but your own terminals and IDEs will not. | (the PATH command from the check) |
 | `claude-reads-from` | claude reads another folder | A persistent CLAUDE_CONFIG_DIR points plain claude and IDEs away from the workspace. Remove the line shown. | (the command from the check) |
 | `migration` | cwm now captures all Claude Code activity | This workspace predates v0.8. Review the migration; nothing moves until you apply it. | `cwm migrate --dry-run` |
@@ -179,7 +180,11 @@ read this.
    `%LOCALAPPDATA%\AnthropicClaude\app-<version>\` for older installs),
    `~/Library/Application Support/Claude/claude-code/<version>/claude.app/Contents/MacOS/claude`
    on macOS (*v0.8.3*; v0.8.1 looked for `<version>/claude` and missed it).
-   *v0.8.3:* cwm also looks one and two folders below `<version>`;
+   *v0.8.3:* cwm also looks one and two folders below `<version>`.
+   *v0.9.1:* the **Microsoft Store** build keeps it under
+   `%LOCALAPPDATA%\Claude-Data\claude_<id>\claude-code\<version>\<build>\claude.exe`
+   (and `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude\claude-code`);
+   when one version has several build folders, the newest by modification time wins;
 6. *v0.8.1:* the copy bundled with the **Claude Code extension** for VS Code,
    VS Code Insiders, Cursor, Windsurf, VSCodium and VS Code Server:
    `<editor>/extensions/anthropic.claude-code-<version>[-<platform>]/resources/native-binary/claude`

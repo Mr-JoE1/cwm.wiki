@@ -121,7 +121,7 @@ Before the launch cwm merges the workspace MCP servers into that account's
 ### `cwm run`
 
 ```text
-cwm run [--account <name>] [-- claude args]
+cwm run [--account <name>] [--with auto|cli|vscode|desktop] [-- claude args]
 ```
 
 *v0.8.* Starts `claude` in the current directory as an account. The default
@@ -129,6 +129,7 @@ account uses the workspace directly; another account runs in parallel from
 its login-only dir, sharing every session, memory and setting. Arguments
 after `--` go to `claude` verbatim. Every run re-checks the login-only dir's
 links first. See [Accounts → Run two accounts at once](Accounts#run-two-accounts-at-once).
+*v0.9.1:* `--with` overrides `launch.claude` for this run.
 
 ```sh
 cwm run --account work
@@ -149,7 +150,7 @@ projects without sessions).
 
 ```text
 cwm sessions [project] [--pick [N]] [--limit K] [--json]
-cwm sessions resume <id> [--dry-run] [--json]
+cwm sessions resume <id> [--with auto|cli|vscode|desktop] [--dry-run] [--json]
 cwm sessions mirror [--json]
 ```
 
@@ -369,7 +370,7 @@ cwm config list [--json] | get <key> | set <key> <value>
 *v0.8.* Every setting: `mode`, `sync.<item>` (one per synced item),
 `features.*` (`hooks`, `handoff_push`, `stats`, `autostart`,
 `open_dashboard_at_login`, `private_sync`, `update_check`, `path_mirror`),
-`display.hidden_tabs`, `display.default_tab`, `display.home_activity` (*v0.9*) and `link_mode`. Bools take
+`display.hidden_tabs`, `display.default_tab`, `display.home_activity` (*v0.9*), `launch.claude` (*v0.9.1*: `auto`, `cli`, `vscode` or `desktop`; see [Sessions and Resume](Sessions-and-Resume#which-claude-opens-a-session-v091)) and `link_mode`. Bools take
 `on`/`off`; lists are comma-separated. `set` runs the same side effects as the
 dashboard's Settings tab (regenerating `.stignore`, installing or removing the
 service, Syncthing changes); put the global `--dry-run` before `config` to see them first.
