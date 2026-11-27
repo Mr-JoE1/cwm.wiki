@@ -17,7 +17,7 @@ Where cwm is, and where it is going. The authoritative plan is [docs/ARCH-V2.md]
 | v0.7.1 | Stats & activity heatmap | ✅ done |
 | v0.8 | One workspace: capture mode, the credential vault, parallel accounts, the allow-list sync, the Settings tab | ✅ released (`v0.8.0` – `v0.8.4`) |
 | v0.9.0 | Dashboard UX: Home replaces Stats, live status line, run fixes from the dashboard | ✅ released |
-| v0.9.1 | Microsoft Store app support, `launch.claude` (#3), the sessions table fix (#2), Effects off/subtle/full | 🚧 built, release pending |
+| v0.9.1 | Microsoft Store app support, `launch.claude` (#3), the sessions table fix (#2), Effects off/subtle/full | 🚧 built, released |
 | v0.10 | In-dashboard terminal (moved from v0.8, then v0.9; D108) | 🗓️ planned |
 | v1.0 | Launch | 🗓️ planned |
 
@@ -63,7 +63,7 @@ Local usage statistics, computed only from the session JSONL files already in yo
 
 ## v0.9.1 — Polish
 
-**Status: built, release pending** ([SPEC-V0.9 → v0.9.1](https://github.com/Mr-JoE1/cwm/blob/main/SPEC-V0.9.md), D112–D116).
+**Status: built, released** ([SPEC-V0.9 → v0.9.1](https://github.com/Mr-JoE1/cwm/blob/main/SPEC-V0.9.md), D112–D116).
 
 - cwm finds the Claude Code bundled with the **Microsoft Store** Claude desktop app (D112)
 - `launch.claude` picks which Claude opens a session: `auto`, `cli`, `vscode` or `desktop`, plus a per-click ▾ menu and `--with` (issue #3, D113; [Sessions and Resume](Sessions-and-Resume#which-claude-opens-a-session-v091))
