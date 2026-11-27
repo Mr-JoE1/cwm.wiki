@@ -279,7 +279,7 @@ show a **saved** toast, and reach every open dashboard tab live, including
 changes made with `cwm config set` in a terminal.
 
 <p align="center">
-  <img alt="Settings tab, dark theme: the full-width mode card with capture selected and the resolved paths, then the sync items and features cards side by side, one switch per row, then Opening sessions with the four launch.claude options" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v091-settings-dark.png" width="100%">
+  <img alt="Settings tab, dark theme: the full-width mode card with capture selected and the resolved paths, then the sync items and features cards side by side, one switch per row" src="https://raw.githubusercontent.com/wiki/Mr-JoE1/cwm/img/v091-settings-dark.png" width="100%">
 </p>
 
 - **mode**: capture or isolated, with what it means and the resolved paths
