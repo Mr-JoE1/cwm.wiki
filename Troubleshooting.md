@@ -147,6 +147,7 @@ mode, `~/.cwm/workspace` in isolated mode ([Capture vs. Isolated](Capture-vs-Iso
 | `session-folders` | No dash-prefixed (path-named) session folders in `projects/` | Isolated mode: warn, with the names; these came from plain `claude` runs and won't resume on another OS. Capture mode: always `ok`, because such folders are normal there and cwm mirrors them per repo. |
 | `diverged-sessions` | *v0.8, once a session has copies from several devices.* No session was continued on two devices before they synced | Warn, with the short ids: both copies are kept, and resume picks the one with the newest entry. |
 | `wip-log` | The last 3 lines of `~/.cwm/logs/wip.log` | Always `ok` (the dashboard calls it *handoff log*). |
+| `wip-on-branch` | *v0.9.2, only when found.* The HEAD of a clone listed in `repos.tsv` (under the repos root), or of the current folder, is a `wip: <this host> …` commit by claude-sync, which cwm ≤ 0.9.1 left on your branch | Warn: `git reset HEAD~1` on that branch (keeps your files). |
 | `ssh` (`--net` only) | `ssh -T git@github.com` authenticates | Warn. Set up an SSH key for GitHub. |
 | `syncthing` | The local Syncthing API answers | Skipped (or warn) when not set up: optional per machine. Install and start Syncthing, or run `cwm pair --start`. See [Device Sync](Device-Sync). |
 
@@ -367,7 +368,10 @@ then open a new terminal.
 | After `cwm account use`, a running Claude still uses the old account | Expected: open sessions keep their login until restarted. Restart them. |
 | A second account (`cwm run --account`) doesn't see a new skill or `CLAUDE.md` (Windows) | Its login-only dir links to the workspace; where Windows refused a file symlink cwm used a hard link, which an atomic save can break. The next `cwm run` or agent tick re-links and merges it back; `cwm doctor --fix` does it now. |
 | `git clone` fails during `cwm open` | Check git access on this device: `cwm doctor --net` tests SSH to GitHub. |
-| WIP push failed | Read the tail of `~/.cwm/logs/wip.log` (shown by `cwm doctor`). Pushes are never forced, so a diverged `sync/<host>` branch needs a manual fix. |
+| WIP push failed | Read the tail of `~/.cwm/logs/wip.log` (shown by `cwm doctor`). Pushes are never forced, so a diverged `sync/<host>` branch needs a manual fix. *Since v0.9.2* a failed push leaves nothing behind: the snapshot never touches your branch, index or files. |
+| Resume in the Claude desktop app fails: `--desktop opens the Claude Desktop app and can't run non-interactively (… or redirected output)` | *Fixed in v0.9.2.* `claude --desktop` needs a terminal on stdin and stdout, and cwm 0.9.1 ran it without one. cwm now opens a terminal window that hands the session to the app and closes itself. If no terminal can be opened, or the hand-off fails, cwm opens the app in the session's folder and shows `claude --resume <id>` for you to copy. From your own terminal, `cwm sessions resume <id> --with desktop` always worked. |
+| Start claude with the desktop app opens the app signed in to another account | The Claude desktop app has **its own sign-in**; cwm's accounts don't reach it. cwm can't read which account the app uses (only an encrypted token), so *since v0.9.2* Start claude for an account, and `cwm run --account`, open a terminal as that account instead, and the toast says why. To use the app with an account, switch accounts in the app. Resume in the app still works, with the app's own login. |
+| A `wip: <host> <time>` commit by claude-sync is on your branch (`wip-on-branch`) | cwm ≤ 0.9.1's session-end hook committed onto your current branch, and could add nested repos such as `.claude/worktrees/…` as gitlinks. *Since v0.9.2* the snapshot is built in a temporary index and pushed straight to `sync/<host>`, skipping nested repositories. To undo an old commit, run `git reset HEAD~1` on that branch (it keeps your files); if it was already pushed elsewhere, coordinate first. |
 
 ### Migration
 
