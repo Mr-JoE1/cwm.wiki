@@ -7,7 +7,7 @@ How to file a bug report or feature request that gets fixed quickly: which form 
 | You have… | Go to |
 |---|---|
 | a **security vulnerability** | **private** reporting, as described in [SECURITY.md](https://github.com/Mr-JoE1/cwm/blob/main/SECURITY.md). Never a public issue |
-| a question ("how do I…") | [FAQ](FAQ) and [Troubleshooting](Troubleshooting) first |
+| a question ("how do I…") | [FAQ](FAQ) and [Troubleshooting](Troubleshooting) first, then [Discussions → Q&A](https://github.com/Mr-JoE1/cwm/discussions/categories/q-a). Say hi or share your setup in [Show your setup](https://github.com/Mr-JoE1/cwm/discussions/5) |
 | something that doesn't work as documented | a [bug report](https://github.com/Mr-JoE1/cwm/issues/new?template=bug_report.yml) |
 | an idea or improvement | a [feature request](https://github.com/Mr-JoE1/cwm/issues/new?template=feature_request.yml) |
 | a SmartScreen or Defender warning on Windows | [Windows-SmartScreen](Windows-SmartScreen). For a Defender detection, open a bug with the **detection name, version and architecture** |
@@ -21,11 +21,16 @@ Search [existing issues](https://github.com/Mr-JoE1/cwm/issues?q=is%3Aissue) bef
 | Field | Required | Where to get it |
 |---|:---:|---|
 | What went wrong? | ✅ | what you did and what you saw, in 2–3 lines |
-| Debug logs | | the redacted debug bundle (see below) |
+| Area | ✅ | Sync, Accounts & login, Desktop app, Windows-specific, Dashboard, Install & update or Other (v0.9.4+) |
+| Operating system | ✅ | Windows 11, Windows 10, macOS, Linux or WSL (v0.9.4+) |
+| Claude Code version | | the output of `claude --version` (v0.9.4+) |
+| Debug logs | | the redacted debug bundle: run `cwm debug` and paste it (see below) |
 | cwm version | | filled in by the dashboard's **report a bug**; otherwise `cwm version` |
 
-OS, architecture, install method and the Claude Code version are not asked
-for: the debug logs contain all of them.
+*Since v0.9.4* the form also asks for the **Area** and **Operating system** (both
+required) and, optionally, the Claude Code version, so reports can be sorted
+quickly. The debug logs still contain all of this. Run `cwm debug` first and
+paste it; it is redacted.
 
 **Easiest: in the dashboard click report a bug** (the header's ⋯ menu,
 the Health tab, or the About window; before v0.9.0 also the statusline). It copies the debug logs to the
@@ -140,7 +145,7 @@ Then **read the result once before posting**. Filters miss things: repo names, o
 
 ## Feature requests
 
-The [feature form](https://github.com/Mr-JoE1/cwm/issues/new?template=feature_request.yml) asks one thing, **What would you like cwm to do?**: what you are trying to do and what gets in the way today. That matters more than the solution. An optional *Anything else* field takes ideas for how it could work, workarounds and links. To implement it yourself, say so (see [Contributing](Contributing)).
+The [feature form](https://github.com/Mr-JoE1/cwm/issues/new?template=feature_request.yml) asks one thing, **What would you like cwm to do?** (plus an optional **Area** since v0.9.4): what you are trying to do and what gets in the way today. That matters more than the solution. An optional *Anything else* field takes ideas for how it could work, workarounds and links. To implement it yourself, say so (see [Contributing](Contributing)).
 
 Check the [Roadmap](Roadmap) first. Many ideas, such as the in-browser terminal, full CLI parity in the dashboard and usage stats, are already planned. Proposals that conflict with a recorded decision (for example adding a cloud sync service, D6, or Docker support, D28) need a strong case for superseding it.
 

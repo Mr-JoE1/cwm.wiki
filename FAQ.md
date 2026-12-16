@@ -79,7 +79,14 @@ before v0.9.0) and `cwm stats` count
 sessions, messages, tokens, active days and streaks from the transcripts in
 your workspace, per project, model and account, with an *estimated*
 API-equivalent cost at list prices (your plan may be flat-rate). They don't
-show plan limits or remaining quota. See [Statistics](Statistics).
+show plan limits; for those see the next question. See [Statistics](Statistics).
+
+**How do I see how much of my plan I've used? (v0.9.4+)**
+Run `cwm account quota` (or open the Accounts tab and press **Check quota**).
+It is manual by default (`features.quota_check = manual`; `auto` and `off` also
+exist). Each account is checked with its own login against `api.anthropic.com`,
+nothing is synced, and cwm never refreshes a token. See
+[Accounts → Quota](Accounts#quota-v094).
 
 **Why is some of my activity "unattributed"?**
 cwm only ties a transcript to an account when Claude Code recorded the account

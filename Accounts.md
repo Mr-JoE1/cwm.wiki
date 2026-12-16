@@ -123,6 +123,26 @@ accounts without a terminal of your own. *Since v0.7.2* it is a grid of cards.
 - For the only account the dialog explains that cwm needs one account to
   start Claude Code, so it can't be removed: add another account first.
 
+## Quota (v0.9.4+)
+
+*v0.9.4, release pending.* See how much of each account's plan is used (5-hour,
+weekly, per-model and extra-usage windows):
+
+```sh
+cwm account quota [name] [--json] [--force]
+```
+
+Or press **Check quota** / **Check all** on the Accounts tab. If the default
+account is nearly out, cwm suggests another of your accounts.
+
+- **Manual by default.** `features.quota_check` is `manual`, `auto` or `off`.
+- **Your own login.** Each account is checked with its own login against
+  `api.anthropic.com`, the same server Claude Code uses.
+- **Nothing is synced.** Results are cached locally and are never part of the
+  synced workspace.
+- **Never refreshes tokens.** An expired login is reported, not renewed; log in
+  again with `cwm account login <name>`.
+
 ## Login states
 
 Each account shows one of four states. The `cwm` process that runs the login

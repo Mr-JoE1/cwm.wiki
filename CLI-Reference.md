@@ -233,6 +233,7 @@ cwm account login <name>
 cwm account list [--json]
 cwm account use <name>
 cwm account remove <name> [--delete-config] [--yes]   (alias: rm; --delete-dir = --delete-config)
+cwm account quota [name] [--json] [--force]
 ```
 
 | Subcommand | What it does |
@@ -241,6 +242,7 @@ cwm account remove <name> [--delete-config] [--yes]   (alias: rm; --delete-dir =
 | `list` | Name, email, plan, default, last login. JSON: array of `{"name","email","plan","default","last_login"}`, identity fields only |
 | `login` | *v0.6.2.* Runs `claude auth login` again for an existing account and refreshes its identity. For the default account the new login also becomes the live one (*v0.8*, old files backed up) |
 | `use` | *v0.8: save back, then swap.* Saves the live login into the current default's vault entry, backs up the live files to `backups/<time>-switch-<old>-to-<new>/`, writes the new account's credentials into the live location and merges its identity keys into the live `.claude.json` (other keys untouched). Warns when a claude process is running: open sessions keep the old login until restarted |
+| `quota` | *v0.9.4+ (release pending).* Shows plan usage per account (5-hour, weekly, per-model, extra usage), or for one `name`. Checks `api.anthropic.com` with each account's own login, only when you run it (unless `features.quota_check = auto`); never refreshes a login; nothing is synced. `--json` prints the data; `--force` skips the short cache. With `features.quota_check = off` it prints a message instead. See [Accounts → Quota](Accounts#quota-v094) |
 | `remove` | Backs the account folder up to `backups/`, then unregisters it. Asks first; `--yes` is required when not interactive. The folder stays on disk unless `--delete-config` (*v0.7.1*; `--delete-dir` since *v0.6.2* is the same flag) is given, or, in an interactive terminal without `--yes`, you answer `y` to a second prompt, *also delete its config folder …? [y/N]* (*v0.7.1*). Only folders inside the cwm home (`accounts/<name>`) are ever deleted: an imported folder elsewhere is kept and the command says so. The last account is refused. Removing the default first makes the first remaining account the default with the same save-back-then-swap as `use` (*v0.8*). Shared workspace data is never touched. |
 
 `add` and `login` record the login state the dashboard shows in
@@ -369,7 +371,7 @@ cwm config list [--json] | get <key> | set <key> <value>
 
 *v0.8.* Every setting: `mode`, `sync.<item>` (one per synced item),
 `features.*` (`hooks`, `handoff_push`, `stats`, `autostart`,
-`open_dashboard_at_login`, `private_sync`, `update_check`, `path_mirror`),
+`open_dashboard_at_login`, `private_sync`, `update_check`, `path_mirror`, `quota_check` (*v0.9.4+*: `manual`, `auto` or `off`; default `manual`)),
 `display.hidden_tabs`, `display.default_tab`, `display.home_activity` (*v0.9*), `launch.claude` (*v0.9.1*: `auto`, `cli`, `vscode` or `desktop`; see [Sessions and Resume](Sessions-and-Resume#which-claude-opens-a-session-v091)) and `link_mode`. Bools take
 `on`/`off`; lists are comma-separated. `set` runs the same side effects as the
 dashboard's Settings tab (regenerating `.stignore`, installing or removing the
