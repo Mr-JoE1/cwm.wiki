@@ -125,7 +125,7 @@ accounts without a terminal of your own. *Since v0.7.2* it is a grid of cards.
 
 ## Quota (v0.9.4+)
 
-*v0.9.4, release pending.* See how much of each account's plan is used (5-hour,
+See how much of each account's plan is used (5-hour,
 weekly, per-model and extra-usage windows):
 
 ```sh

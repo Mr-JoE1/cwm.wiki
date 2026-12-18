@@ -293,7 +293,7 @@ changes made with `cwm config set` in a terminal.
   consequence. Off only stops syncing (the item goes into the `.stignore`);
   nothing is deleted. See [Device Sync](Device-Sync#what-syncs).
 - **features**: hooks, handoff push, stats, autostart, opening the dashboard
-  at login, private sync, the update check, path mirroring and the quota check (*v0.9.4+*). **autostart**,
+  at login, private sync, the update check, path mirroring and the quota check. **autostart**,
   **open_dashboard_at_login** and **private_sync** change things outside cwm
   (the per-user service, Syncthing), so the page shows what will change and
   asks first.

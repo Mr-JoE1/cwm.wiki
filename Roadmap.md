@@ -18,7 +18,7 @@ Where cwm is, and where it is going. The authoritative plan is [docs/ARCH-V2.md]
 | v0.8 | One workspace: capture mode, the credential vault, parallel accounts, the allow-list sync, the Settings tab | ✅ released (`v0.8.0` – `v0.8.4`) |
 | v0.9.0 | Dashboard UX: Home replaces Stats, live status line, run fixes from the dashboard | ✅ released |
 | v0.9.1 | Microsoft Store app support, `launch.claude` (#3), the sessions table fix (#2), Effects off/subtle/full | ✅ released |
-| v0.9.4 | Account quota check (`cwm account quota`) and support polish (Discussions, issue-form areas) | 🚧 in progress (release pending) |
+| v0.9.4 | Account quota check (`cwm account quota`) and support polish (Discussions, issue-form areas) | ✅ released |
 | v0.9.5 | Desktop-app account switching | 🗓️ planned |
 | v0.10 | In-dashboard terminal (moved from v0.8, then v0.9; D108) | 🗓️ planned |
 | v1.0 | Launch: statusline and a docs site | 🗓️ planned |
